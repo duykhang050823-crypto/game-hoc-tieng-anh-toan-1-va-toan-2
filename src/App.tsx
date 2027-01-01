@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
+  Blocks,
   Boxes,
   CloudLightning,
   Compass,
   GitFork,
+  Headphones,
   Puzzle,
 } from 'lucide-react';
 import type {
@@ -38,6 +40,8 @@ import { FallingWordsMode } from './modes/FallingWordsMode';
 import { VisualMatchMode } from './modes/VisualMatchMode';
 import { CategorySorterMode } from './modes/CategorySorterMode';
 import { ChartProbTfMode } from './modes/ChartProbTfMode';
+import { ListenLabMode } from './modes/ListenLabMode';
+import { SentenceBuilderMode } from './modes/SentenceBuilderMode';
 
 const MODE_TITLES: Record<GameModeId, string> = {
   hub: 'Đảo Toán Học 3D',
@@ -46,6 +50,8 @@ const MODE_TITLES: Record<GameModeId, string> = {
   'visual-match': '3. Bảo Tàng Hình 3D — Ghép cặp & Lật thẻ',
   'category-sorter': '4. Quảng Trường 4 Cổng — Phân loại siêu tốc',
   'chart-prob-tf': '5. Tháp Biểu Đồ, Xác Suất & Đúng/Sai',
+  'listen-lab': '6. Phòng Thí Nghiệm Nghe Lệnh 3D',
+  'sentence-builder': '7. Xếp Khối Thành Câu Toán Học 3D',
 };
 
 const MODE_ICONS: Record<Exclude<GameModeId, 'hub'>, React.FC<{ className?: string }>> = {
@@ -54,6 +60,8 @@ const MODE_ICONS: Record<Exclude<GameModeId, 'hub'>, React.FC<{ className?: stri
   'visual-match': Boxes,
   'category-sorter': GitFork,
   'chart-prob-tf': BarChart3,
+  'listen-lab': Headphones,
+  'sentence-builder': Blocks,
 };
 
 export const App: React.FC = () => {
@@ -73,6 +81,9 @@ export const App: React.FC = () => {
   // Refs bridging Three.js raycast clicks into active mode React handlers
   const memoryClickRef = useRef<((uid: string) => void) | null>(null);
   const gateClickRef = useRef<((gateIdx: number) => void) | null>(null);
+  const labObjClickRef = useRef<((objId: string) => void) | null>(null);
+  const clockDialRef = useRef<((minute: number) => void) | null>(null);
+  const sentenceBlockRef = useRef<((uid: string) => void) | null>(null);
 
   const registerMemoryClickHandler = useCallback(
     (fn: ((uid: string) => void) | null) => {
@@ -83,6 +94,24 @@ export const App: React.FC = () => {
   const registerGateClickHandler = useCallback(
     (fn: ((gateIdx: number) => void) | null) => {
       gateClickRef.current = fn;
+    },
+    []
+  );
+  const registerLabObjectHandler = useCallback(
+    (fn: ((objId: string) => void) | null) => {
+      labObjClickRef.current = fn;
+    },
+    []
+  );
+  const registerClockDialHandler = useCallback(
+    (fn: ((minute: number) => void) | null) => {
+      clockDialRef.current = fn;
+    },
+    []
+  );
+  const registerSentenceBlockHandler = useCallback(
+    (fn: ((uid: string) => void) | null) => {
+      sentenceBlockRef.current = fn;
     },
     []
   );
@@ -125,6 +154,9 @@ export const App: React.FC = () => {
       onHoverHubIsland: (islandMode) => setHoveredIsland(islandMode),
       onClickMemoryCard: (uid) => memoryClickRef.current?.(uid),
       onClickSorterGate: (gateIndex) => gateClickRef.current?.(gateIndex),
+      onClickLabObject: (objId) => labObjClickRef.current?.(objId),
+      onDialClockMinute: (minute) => clockDialRef.current?.(minute),
+      onClickSentenceBlock: (uid) => sentenceBlockRef.current?.(uid),
     });
     engine.setReducedMotion(progress.reducedMotion);
     engineRef.current = engine;
@@ -224,16 +256,16 @@ export const App: React.FC = () => {
         }}
       />
 
-      {/* HUB MODE: Compact 5-Station Tactile Dock (integrated hint line prevents 3D overlap) */}
+      {/* HUB MODE: Compact 7-Station Tactile Dock (integrated hint line prevents 3D overlap) */}
       {activeMode === 'hub' && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center p-3 sm:p-4">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center p-2.5 sm:p-4">
           <nav
-            aria-label="Chọn nhanh 5 trò chơi toán tiếng Anh"
+            aria-label="Chọn nhanh 7 trò chơi toán tiếng Anh"
             onPointerDown={(e) => e.stopPropagation()}
             onPointerUp={(e) => e.stopPropagation()}
-            className="pointer-events-auto clay-panel w-full max-w-5xl rounded-3xl p-2.5"
+            className="pointer-events-auto clay-panel w-full max-w-6xl rounded-3xl p-2"
           >
-            <div className="mb-2 flex items-center justify-between px-1.5 text-xs font-bold text-[#46627f]">
+            <div className="mb-1.5 flex items-center justify-between px-1.5 text-xs font-bold text-[#46627f]">
               {hoveredMeta ? (
                 <div className="flex items-center gap-2 font-extrabold text-[#17304f]">
                   <span
@@ -247,13 +279,13 @@ export const App: React.FC = () => {
                 <div className="flex items-center gap-1.5">
                   <Compass className="h-3.5 w-3.5 text-[#0d8291]" />
                   <span>
-                    Kéo xoay Đảo Toán Học 3D và bấm vào 1 trong 5 hòn đảo hoặc chọn nhanh bên dưới:
+                    Kéo xoay Đảo Toán Học 3D và bấm vào 1 trong 7 hòn đảo hoặc chọn nhanh bên dưới:
                   </span>
                 </div>
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-7">
               {HUB_ISLANDS.map((island) => {
                 const Icon = MODE_ICONS[island.id];
                 const best = progress.bestScores[island.id];
@@ -272,11 +304,11 @@ export const App: React.FC = () => {
                     style={{
                       borderColor: isHover ? island.colorHex : undefined,
                     }}
-                    className="clay-btn flex-col items-start gap-1 rounded-2xl px-3 py-2 text-left"
+                    className="clay-btn flex-col items-start gap-1 rounded-2xl px-2.5 py-2 text-left"
                   >
                     <div className="flex w-full items-center justify-between">
                       <span
-                        className="flex h-8 w-8 items-center justify-center rounded-xl text-white"
+                        className="flex h-7 w-7 items-center justify-center rounded-xl text-white"
                         style={{ backgroundColor: island.colorHex }}
                       >
                         <Icon className="h-4 w-4" />
@@ -287,7 +319,7 @@ export const App: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <div className="mt-0.5 w-full truncate font-display text-xs font-extrabold text-[#17304f] sm:text-[13px]">
+                    <div className="mt-0.5 w-full truncate font-display text-xs font-extrabold text-[#17304f]">
                       {island.titleVi}
                     </div>
                     <div className="w-full truncate text-[10px] font-bold text-[#5d7896]">
@@ -359,6 +391,33 @@ export const App: React.FC = () => {
           curriculumScope={progress.curriculumScope}
           isPaused={isPaused || Boolean(summary) || showVault}
           roundKey={roundKey}
+          onRecordWords={handleRecordWords}
+          onCompleteRound={handleCompleteRound}
+        />
+      )}
+
+      {activeMode === 'listen-lab' && (
+        <ListenLabMode
+          engine={engineReady}
+          spelling={progress.spelling}
+          curriculumScope={progress.curriculumScope}
+          isPaused={isPaused || Boolean(summary) || showVault}
+          roundKey={roundKey}
+          registerLabObjectHandler={registerLabObjectHandler}
+          registerClockDialHandler={registerClockDialHandler}
+          onRecordWords={handleRecordWords}
+          onCompleteRound={handleCompleteRound}
+        />
+      )}
+
+      {activeMode === 'sentence-builder' && (
+        <SentenceBuilderMode
+          engine={engineReady}
+          spelling={progress.spelling}
+          curriculumScope={progress.curriculumScope}
+          isPaused={isPaused || Boolean(summary) || showVault}
+          roundKey={roundKey}
+          registerSentenceBlockHandler={registerSentenceBlockHandler}
           onRecordWords={handleRecordWords}
           onCompleteRound={handleCompleteRound}
         />

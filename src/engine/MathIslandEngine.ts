@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import type { GameModeId, Mode5Question, VisualCueType } from '../types/game';
+import type { GameModeId, ListenLabTask, Mode5Question, VisualCueType } from '../types/game';
 import { disposeObjectTree } from './materialKit';
 import { SkyWorld } from './skyWorld';
 import { VfxSystem } from './vfxSystem';
@@ -15,12 +15,20 @@ import {
   type MemoryCard3DState,
   VisualMatchSceneController,
 } from './gameScenes';
+import {
+  ListenLabSceneController,
+  type SentenceBlock3DState,
+  SentenceBuilderSceneController,
+} from './extraScenes';
 
 export interface EngineCallbacks {
   onSelectHubIsland?: (mode: Exclude<GameModeId, 'hub'>) => void;
   onHoverHubIsland?: (mode: Exclude<GameModeId, 'hub'> | null) => void;
   onClickMemoryCard?: (cardUid: string) => void;
   onClickSorterGate?: (gateIndex: number) => void;
+  onClickLabObject?: (objectId: string) => void;
+  onDialClockMinute?: (minute: number) => void;
+  onClickSentenceBlock?: (blockUid: string) => void;
 }
 
 export interface EngineDiagnostics {
@@ -62,6 +70,8 @@ export class MathIslandEngine {
   private matchCtrl: VisualMatchSceneController | null = null;
   private sorterCtrl: CategorySorterSceneController | null = null;
   private chartCtrl: ChartProbSceneController | null = null;
+  private listenCtrl: ListenLabSceneController | null = null;
+  private builderCtrl: SentenceBuilderSceneController | null = null;
 
   // Smooth camera glide target
   private camGoalPos = new THREE.Vector3(0, 9.2, 14.8);
@@ -162,11 +172,11 @@ export class MathIslandEngine {
         this.hubCtrl = new HubSceneController();
         this.modeRoot.add(this.hubCtrl.root);
         this.controls.enabled = !this.interactionPaused;
-        this.controls.minDistance = 9;
-        this.controls.maxDistance = 28;
+        this.controls.minDistance = 10;
+        this.controls.maxDistance = 30;
         this.flyCamera(
-          new THREE.Vector3(0, isNarrow ? 12.8 : 9.4, isNarrow ? 23.2 : 16.0),
-          new THREE.Vector3(0, 0.35, 0)
+          new THREE.Vector3(0, isNarrow ? 14.5 : 10.6, isNarrow ? 26.2 : 18.0),
+          new THREE.Vector3(0, 0.25, 0)
         );
         break;
       }
@@ -210,6 +220,20 @@ export class MathIslandEngine {
         this.flyCamera(new THREE.Vector3(0, 2.5, isNarrow ? 11.8 : 9.4), new THREE.Vector3(0, -0.4, 0));
         break;
       }
+      case 'listen-lab': {
+        this.listenCtrl = new ListenLabSceneController(this.vfx);
+        this.modeRoot.add(this.listenCtrl.root);
+        this.controls.enabled = false;
+        this.flyCamera(new THREE.Vector3(0, 2.0, isNarrow ? 13.6 : 10.9), new THREE.Vector3(0, -0.65, 0));
+        break;
+      }
+      case 'sentence-builder': {
+        this.builderCtrl = new SentenceBuilderSceneController(this.vfx);
+        this.modeRoot.add(this.builderCtrl.root);
+        this.controls.enabled = false;
+        this.flyCamera(new THREE.Vector3(0, 2.5, isNarrow ? 14.5 : 11.4), new THREE.Vector3(0.2, -0.2, 0));
+        break;
+      }
     }
   }
 
@@ -242,13 +266,13 @@ export class MathIslandEngine {
     this.fallingCtrl?.shatterOrb(uid);
   }
 
-  public setVisualMatchOpenModel(cue: VisualCueType, title?: string) {
+  public setVisualMatchOpenModel(cue: VisualCueType, title?: string, subLabel?: string) {
     if (!this.matchCtrl) return;
     this.controls.enabled = true;
     this.controls.minDistance = 5;
     this.controls.maxDistance = 12;
     this.flyCamera(new THREE.Vector3(0, 2.1, 7.8), new THREE.Vector3(0, 0.25, 0));
-    this.matchCtrl.setOpenMatchModel(cue, title);
+    this.matchCtrl.setOpenMatchModel(cue, title, subLabel);
   }
 
   public setVisualMatchMemoryCards(cards: MemoryCard3DState[]) {
@@ -284,6 +308,44 @@ export class MathIslandEngine {
     this.chartCtrl?.celebrate(isCorrect);
   }
 
+  // --- Mode 6: Listen & Act 3D Lab Hooks ---
+  public setListenLabTask(task: ListenLabTask) {
+    this.listenCtrl?.setTask(task);
+  }
+
+  public setListenLabClock(hour: number, minute: number) {
+    this.listenCtrl?.setClockTime(hour, minute);
+  }
+
+  public setListenLabLiquid(ml: number) {
+    this.listenCtrl?.setLiquidMl(ml);
+  }
+
+  public setListenLabSelectedObject(id: string | null) {
+    this.listenCtrl?.setSelectedObject(id);
+  }
+
+  public pulseListenLabSpeak() {
+    this.listenCtrl?.triggerSpeakPulse();
+  }
+
+  public celebrateListenLab(isCorrect: boolean) {
+    this.listenCtrl?.celebrate(isCorrect);
+  }
+
+  // --- Mode 7: 3D Math Sentence Builder Hooks ---
+  public syncSentenceBuilder(
+    slotCount: number,
+    blocks: SentenceBlock3DState[],
+    highlightOpener: boolean
+  ) {
+    this.builderCtrl?.syncState(slotCount, blocks, highlightOpener);
+  }
+
+  public celebrateSentenceBuilder(isCorrect: boolean) {
+    this.builderCtrl?.celebrate(isCorrect);
+  }
+
   private clearCurrentMode() {
     this.hubCtrl = null;
     this.fillCtrl = null;
@@ -291,6 +353,8 @@ export class MathIslandEngine {
     this.matchCtrl = null;
     this.sorterCtrl = null;
     this.chartCtrl = null;
+    this.listenCtrl = null;
+    this.builderCtrl = null;
 
     while (this.modeRoot.children.length > 0) {
       const child = this.modeRoot.children[0];
@@ -340,6 +404,23 @@ export class MathIslandEngine {
       return;
     }
 
+    if (this.listenCtrl) {
+      const hits = this.raycaster.intersectObjects(this.listenCtrl.getPickables(), false);
+      const objId = (hits[0]?.object.userData?.labObjectId as string | undefined) ?? null;
+      const isDial = Boolean(hits[0]?.object.userData?.labClockDial);
+      this.listenCtrl.setHoveredObject(objId);
+      this.renderer.domElement.style.cursor = objId || isDial ? 'pointer' : 'default';
+      return;
+    }
+
+    if (this.builderCtrl) {
+      const hits = this.raycaster.intersectObjects(this.builderCtrl.getPickables(), false);
+      const uid = (hits[0]?.object.userData?.sentenceBlockUid as string | undefined) ?? null;
+      this.builderCtrl.setHoveredBlock(uid);
+      this.renderer.domElement.style.cursor = uid ? 'pointer' : 'default';
+      return;
+    }
+
     this.renderer.domElement.style.cursor = this.controls.enabled ? 'grab' : 'default';
   };
 
@@ -383,6 +464,35 @@ export class MathIslandEngine {
       if (typeof gateIdx === 'number') {
         this.callbacks.onClickSorterGate?.(gateIdx);
       }
+      return;
+    }
+
+    if (this.listenCtrl) {
+      const hits = this.raycaster.intersectObjects(this.listenCtrl.getPickables(), false);
+      const hit = hits[0];
+      if (!hit) return;
+      const objId = hit.object.userData?.labObjectId as string | undefined;
+      if (objId) {
+        this.callbacks.onClickLabObject?.(objId);
+        return;
+      }
+      if (hit.object.userData?.labClockDial) {
+        // Convert local click on 3D clock face into nearest 15-minute increment (0, 15, 30, 45)
+        const localPt = hit.object.worldToLocal(hit.point.clone());
+        let angle = Math.atan2(localPt.x, localPt.y); // 0 at 12 o'clock, clockwise positive
+        if (angle < 0) angle += Math.PI * 2;
+        const quarter = Math.round((angle / (Math.PI * 2)) * 4) % 4;
+        this.callbacks.onDialClockMinute?.(quarter * 15);
+      }
+      return;
+    }
+
+    if (this.builderCtrl) {
+      const hits = this.raycaster.intersectObjects(this.builderCtrl.getPickables(), false);
+      const uid = hits[0]?.object.userData?.sentenceBlockUid as string | undefined;
+      if (uid) {
+        this.callbacks.onClickSentenceBlock?.(uid);
+      }
     }
   };
 
@@ -397,8 +507,8 @@ export class MathIslandEngine {
     if (this.activeMode === 'hub') {
       const isNarrow = w / h < 1.15;
       this.flyCamera(
-        new THREE.Vector3(0, isNarrow ? 13.0 : 9.4, isNarrow ? 23.6 : 16.0),
-        new THREE.Vector3(0, 0.35, 0)
+        new THREE.Vector3(0, isNarrow ? 14.5 : 10.6, isNarrow ? 26.2 : 18.0),
+        new THREE.Vector3(0, 0.25, 0)
       );
     }
   };
@@ -440,6 +550,8 @@ export class MathIslandEngine {
     this.matchCtrl?.update(dt, elapsed, this.reducedMotion);
     this.sorterCtrl?.update(dt, elapsed, this.reducedMotion);
     this.chartCtrl?.update(dt, elapsed, this.reducedMotion);
+    this.listenCtrl?.update(dt, elapsed, this.reducedMotion);
+    this.builderCtrl?.update(dt, elapsed, this.reducedMotion);
 
     this.renderer.render(this.scene, this.camera);
 

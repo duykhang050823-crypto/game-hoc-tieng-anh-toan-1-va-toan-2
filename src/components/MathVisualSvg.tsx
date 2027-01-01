@@ -16,12 +16,15 @@ export const MathVisualSvg: React.FC<Props> = ({ cue, label, size = 68, classNam
   const s = size;
 
   if (!cue || cue === 'number') {
+    const text = label ?? '123';
+    const fontScale =
+      text.length >= 10 ? 0.16 : text.length >= 7 ? 0.2 : text.length >= 4 ? 0.26 : 0.36;
     return (
       <div
-        className={`inline-flex items-center justify-center rounded-2xl bg-[#eef8fc] border-2 border-[#c2e1ee] font-math font-bold text-[#0d8291] ${className}`}
-        style={{ width: s, height: s, fontSize: Math.max(16, Math.round(s * 0.34)) }}
+        className={`inline-flex items-center justify-center rounded-2xl border-2 border-[#bce0ee] bg-[#eef8fc] px-1.5 text-center font-math font-bold leading-tight text-[#0d8291] ${className}`}
+        style={{ width: s, height: s, fontSize: Math.max(10, Math.round(s * fontScale)) }}
       >
-        {label ?? '123'}
+        <span className="break-words">{text}</span>
       </div>
     );
   }

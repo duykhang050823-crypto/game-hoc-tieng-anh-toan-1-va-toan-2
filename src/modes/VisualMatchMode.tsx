@@ -24,6 +24,26 @@ interface VisualMatchModeProps {
   onCompleteRound: (summary: RoundSummaryData) => void;
 }
 
+const OP_MINI_EXAMPLES: Record<string, string> = {
+  plus: '3 + 2 = 5',
+  minus: '5 − 2 = 3',
+  times: '3 × 3 = 9',
+  divide: '9 ÷ 3 = 3',
+  equals: '3 + 2 = 5',
+  greater: '8 > 5',
+  less: '3 < 7',
+};
+
+function getOpenCardCaption(entry: VocabEntry): string | null {
+  if (entry.visualCue === 'number') return null;
+  if (entry.visualCue && OP_MINI_EXAMPLES[entry.visualCue]) {
+    return entry.visualLabel && entry.visualLabel.length > 1
+      ? entry.visualLabel
+      : OP_MINI_EXAMPLES[entry.visualCue];
+  }
+  return entry.visualLabel ?? null;
+}
+
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -151,7 +171,8 @@ export const VisualMatchMode: React.FC<VisualMatchModeProps> = ({
           inspectEntry.visualCue,
           selectedWordId && matchedIds.includes(inspectEntry.id)
             ? getDisplayWord(inspectEntry, spelling)
-            : 'Xoay mô hình 3D'
+            : 'Xoay mô hình 3D',
+          inspectEntry.visualLabel
         );
       }
     }
@@ -480,7 +501,7 @@ export const VisualMatchMode: React.FC<VisualMatchModeProps> = ({
                     type="button"
                     disabled={isMatched}
                     onClick={() => handleOpenVisualClick(entry)}
-                    className={`clay-btn flex-col py-2 ${
+                    className={`clay-btn flex-col gap-1 px-1.5 py-2 ${
                       isMatched
                         ? 'border-[#2ca86e] bg-[#e6f9ef] opacity-60'
                         : isSelected
@@ -489,11 +510,18 @@ export const VisualMatchMode: React.FC<VisualMatchModeProps> = ({
                     }`}
                     aria-label={entry.vi}
                   >
-                    <MathVisualSvg
-                      cue={entry.visualCue}
-                      label={entry.visualLabel}
-                      size={44}
-                    />
+                    <div className="flex h-12 w-full items-center justify-center overflow-hidden">
+                      <MathVisualSvg
+                        cue={entry.visualCue}
+                        label={entry.visualLabel}
+                        size={46}
+                      />
+                    </div>
+                    {getOpenCardCaption(entry) && (
+                      <span className="max-w-full truncate rounded-md bg-[#eef6fb] px-1.5 py-0.5 font-math text-[10px] font-bold text-[#0d8291]">
+                        {getOpenCardCaption(entry)}
+                      </span>
+                    )}
                   </button>
                 );
               })}

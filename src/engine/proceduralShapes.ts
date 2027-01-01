@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import type { VisualCueType } from '../types/game';
-import { createClayMaterial, createCrystalMaterial, createGlassJarMaterial, PALETTE } from './materialKit';
+import {
+  createClayMaterial,
+  createCrystalMaterial,
+  createGlassJarMaterial,
+  createMathVisualCardTexture,
+  PALETTE,
+} from './materialKit';
 
 /**
  * Authored Procedural 3D Models:
@@ -220,7 +226,8 @@ export function createExplorerMascot(): ExplorerRig {
  */
 export function createMathVisualMesh(
   cue: VisualCueType,
-  accentColor?: number
+  accentColor?: number,
+  subLabel?: string
 ): THREE.Group {
   const g = new THREE.Group();
   const extrudeOpts: THREE.ExtrudeGeometryOptions = {
@@ -738,10 +745,23 @@ export function createMathVisualMesh(
       break;
     }
     default: {
-      // Sculpted number block / math crystal
-      const gem = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 0), createCrystalMaterial(primaryColor, 0.22));
-      gem.castShadow = true;
-      g.add(gem);
+      // Sculpted 3D Clay Arithmetic Plaque (replaces meaningless polyhedron for number concepts!)
+      const tex = createMathVisualCardTexture({
+        cue,
+        subLabel: subLabel ?? '123',
+        has3DMeshOnCard: false,
+        width: 380,
+        height: 320,
+      });
+      const faceMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.44 });
+      const sideMat = createClayMaterial(PALETTE.creamClay, { roughness: 0.55 });
+      const plaque = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 1.24, 0.18),
+        [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat]
+      );
+      plaque.castShadow = true;
+      plaque.receiveShadow = true;
+      g.add(plaque);
       break;
     }
   }

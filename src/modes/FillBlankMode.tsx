@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Lightbulb, Send, Sparkles, Volume2 } from 'lucide-react';
+import { CheckCircle2, Lightbulb, Send, Sparkles, Volume2, XCircle } from 'lucide-react';
 import type {
   CurriculumScope,
   RoundSummaryData,
@@ -12,7 +12,9 @@ import {
   buildMaskedHint,
   matchesAnyVariant,
   matchesCurriculumScope,
+  normalizeAnswer,
 } from '../utils/spelling';
+import { findVocabEntryByText, lookupGlossaryItem } from '../utils/vocabLookup';
 import { audioService } from '../services/audioService';
 import type { MathIslandEngine } from '../engine/MathIslandEngine';
 import { TaskFeedbackBanner } from '../components/GameOverlays';
@@ -76,9 +78,12 @@ export const FillBlankMode: React.FC<FillBlankModeProps> = ({
   const [filledBlanks, setFilledBlanks] = useState<string[]>([]);
   const [typedInputs, setTypedInputs] = useState<string[]>([]);
   const [hintLevel, setHintLevel] = useState(0);
-  const [answered, setAnswered] = useState<null | { isCorrect: boolean; fullSentence: string }>(
-    null
-  );
+  const [answered, setAnswered] = useState<null | {
+    isCorrect: boolean;
+    fullSentence: string;
+    submittedValues: string[];
+    answeredLevel: 1 | 2;
+  }>(null);
   const [correctCount, setCorrectCount] = useState(0);
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
@@ -161,7 +166,12 @@ export const FillBlankMode: React.FC<FillBlankModeProps> = ({
       engine?.triggerFillMistake();
     }
 
-    setAnswered({ isCorrect: allCorrect, fullSentence: completed });
+    setAnswered({
+      isCorrect: allCorrect,
+      fullSentence: completed,
+      submittedValues: candidateValues,
+      answeredLevel: difficulty,
+    });
   };
 
   const handleSelectBankTile = (word: string) => {
@@ -408,7 +418,7 @@ export const FillBlankMode: React.FC<FillBlankModeProps> = ({
             </form>
           )
         ) : (
-          <div className="mt-4">
+          <div className="mt-4 space-y-2.5">
             <TaskFeedbackBanner
               isCorrect={answered.isCorrect}
               headline={
@@ -421,6 +431,134 @@ export const FillBlankMode: React.FC<FillBlankModeProps> = ({
               onNext={handleNext}
               nextLabel={qIndex + 1 < questions.length ? 'Nhịp cầu tiếp theo' : 'Xem tổng kết'}
             />
+
+            {/* Level 1 Wrong: 4-Option Vocabulary Comparison Grid (2x2 / 4 chips) */}
+            {!answered.isCorrect && answered.answeredLevel === 1 && (
+              <div
+                className="animate-pop-in rounded-2xl border-2 border-[#e5dac6] bg-[#fffdf8] p-3"
+                aria-label="Giải thích nghĩa của cả 4 từ trong bộ phương án"
+              >
+                <div className="mb-2 text-[11px] font-extrabold text-[#46627f]">
+                  Nghĩa tiếng Việt của cả {wordBank.length} từ trong bộ phương án (bấm từng thẻ để nghe phát âm):
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {wordBank.map((optionWord, idx) => {
+                    const normOpt = normalizeAnswer(optionWord);
+                    const isAnswerWord = expectedAnswers.some(
+                      (exp) => normalizeAnswer(exp) === normOpt
+                    );
+                    const isChosenWrong =
+                      !isAnswerWord &&
+                      answered.submittedValues.some((v) => normalizeAnswer(v) === normOpt);
+                    const info = lookupGlossaryItem(optionWord, spelling);
+
+                    return (
+                      <button
+                        key={`${optionWord}-${idx}`}
+                        type="button"
+                        onClick={() => audioService.speak(optionWord, true)}
+                        className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 text-left transition-colors ${
+                          isAnswerWord
+                            ? 'border-[#2ca86e] bg-[#eefaf4] text-[#145737] hover:bg-[#e1f5eb]'
+                            : isChosenWrong
+                            ? 'border-[#e0727b] bg-[#fff1f2] text-[#7a1e26] hover:bg-[#ffe4e6]'
+                            : 'border-[#e0d4be] bg-[#faf6ec] text-[#17304f] hover:bg-[#f2ebdc]'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          {isAnswerWord ? (
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2ca86e]" />
+                          ) : isChosenWrong ? (
+                            <XCircle className="h-4 w-4 shrink-0 text-[#d93f4b]" />
+                          ) : (
+                            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#b5a58a]" />
+                          )}
+                          <div className="min-w-0 leading-tight">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-display text-sm font-extrabold">
+                                {optionWord}
+                              </span>
+                              {isAnswerWord && (
+                                <span className="rounded-md bg-[#2ca86e] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                                  Đáp án đúng
+                                </span>
+                              )}
+                              {isChosenWrong && (
+                                <span className="rounded-md bg-[#d93f4b] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                                  Bạn đã chọn
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-0.5 text-xs font-bold opacity-90">
+                              {info.vi}
+                            </div>
+                          </div>
+                        </div>
+                        <Volume2 className="h-4 w-4 shrink-0 opacity-70" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Level 2 Wrong: Compare typed word if it exists in vocabBank */}
+            {!answered.isCorrect && answered.answeredLevel === 2 && (() => {
+              const typedMatches = answered.submittedValues
+                .map((val, i) => {
+                  const trimmed = val.trim();
+                  if (!trimmed) return null;
+                  const exp = expectedAnswers[i] ?? '';
+                  if (normalizeAnswer(trimmed) === normalizeAnswer(exp)) return null;
+                  const matchedEntry = findVocabEntryByText(trimmed);
+                  if (!matchedEntry) return null;
+                  return {
+                    typed: trimmed,
+                    typedVi: matchedEntry.vi,
+                    expected: exp,
+                    expectedVi: lookupGlossaryItem(exp, spelling).vi,
+                  };
+                })
+                .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+              if (typedMatches.length === 0) return null;
+
+              return (
+                <div className="animate-pop-in rounded-2xl border-2 border-[#e5dac6] bg-[#fffdf8] p-3">
+                  <div className="mb-1.5 text-[11px] font-extrabold text-[#46627f]">
+                    So sánh từ bạn vừa gõ với đáp án chuẩn (bấm để nghe phát âm):
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {typedMatches.map((m, idx) => (
+                      <React.Fragment key={idx}>
+                        <button
+                          type="button"
+                          onClick={() => audioService.speak(m.typed, true)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#e0727b] bg-[#fff1f2] px-3 py-1.5 text-xs font-extrabold text-[#7a1e26]"
+                        >
+                          <XCircle className="h-3.5 w-3.5 text-[#d93f4b]" />
+                          <span>
+                            Bạn gõ: {m.typed} = {m.typedVi}
+                          </span>
+                          <Volume2 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => audioService.speak(m.expected, true)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#2ca86e] bg-[#eefaf4] px-3 py-1.5 text-xs font-extrabold text-[#145737]"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5 text-[#2ca86e]" />
+                          <span>
+                            Đáp án: {m.expected} = {m.expectedVi}
+                          </span>
+                          <Volume2 className="h-3.5 w-3.5" />
+                        </button>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>

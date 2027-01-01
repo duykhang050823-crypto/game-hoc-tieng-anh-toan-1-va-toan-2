@@ -11,13 +11,15 @@ Web app trò chơi giáo dục 3D tương tác giúp học sinh Tiểu học (L�
   - Nút chuyển đổi nhất quán chuẩn chính tả **Anh–Mỹ** (`centimeter, meter, liter`) ↔ **Anh–Anh** (`centimetre, metre, litre`).
 - **Học thực chất:** Phát âm tự động qua Web Speech API, hiệu ứng âm thanh Web Audio nhẹ nhàng, phản hồi giải thích hướng nhiệm vụ (Task-level Feedback), lặp lại ngắt quãng (**Ôn ngay X từ vừa sai**) lưu bằng `localStorage`, và **Sổ tay Từ vựng 3D (Word Vault)** tra cứu toàn bộ 155+ thuật ngữ.
 
-## 5 Chế độ chơi 3D (8–10 câu / lượt)
+## 7 Chế độ chơi 3D (8–10 câu / lượt)
 
-1. **Cầu Pha Lê Điền Từ (`Fill-in-the-Blank & Sentence Frame`):** 64 câu hỏi bám sát 6 mẫu câu Mục 1.3.viii, thành phần phép tính, hình học, đo lường và xác suất. Mỗi câu đúng ghép sáng 1 nhịp cầu 3D; hỗ trợ Cấp 1 (Word Bank kéo/bấm) và Cấp 2 (Tự gõ có Hint).
+1. **Cầu Pha Lê Điền Từ (`Fill-in-the-Blank & Sentence Frame`):** 64 câu hỏi bám sát 6 mẫu câu Mục 1.3.viii, thành phần phép tính, hình học, đo lường và xác suất. Cấp 1 (Word Bank) hiện bảng giải nghĩa đầy đủ cả 4 phương án khi chọn sai; Cấp 2 (Tự gõ có Hint) so sánh nghĩa từ vừa gõ với đáp án chuẩn.
 2. **Đài Mây Gõ Phím (`Falling Math Words`):** Khối mây 3D mang nghĩa tiếng Việt rơi theo chiều sâu, gõ đúng tiếng Anh bắn tia sáng phá vỡ thành hạt VFX và phát âm to. Đủ 3 cấp độ giàn giáo (có **Zen Mode** không trừ tim ở Cấp 1 và thẻ sửa lỗi 2 giây).
-3. **Bảo Tàng Hình 3D (`Visual Matching & 3D Memory Flip`):** Hai chế độ **Lật thẻ 3D xoay mượt** gắn mô hình hình học 3D mini (*cube, rectangular prism, sphere, trapezoid, crescent, star, clock, beaker...*) và **Ghép mở** kèm bệ xoay 3D Dual Coding.
-4. **Quảng Trường 4 Cổng (`Math Category Sorter`):** Kéo thả, bấm cổng 3D hoặc dùng phím `1–4` / mũi tên để phân loại từ theo **4 Mạch kiến thức** hoặc **4 Nhóm thành phần phép tính (`+ − × ÷`)**.
-5. **Tháp Biểu Đồ, Xác Suất & Đúng/Sai (`Mini Chart, Probability & T/F Blitz`):** Biểu đồ cột 3D tương tác, Hũ thủy tinh Xác suất 3D chứa các hình/viên bi chuyển động (*certain, likely, equal probability, unlikely, impossible*) và thẻ Đúng/Sai tốc độ (`T` / `F`).
+3. **Bảo Tàng Hình 3D (`Visual Matching & 3D Memory Flip`):** Dual Coding đúng bản chất khái niệm — thẻ số đếm & phép tính dùng biểu đồ số học/ký hiệu sắc nét không che chữ, hình học & vật thể cụ thể dùng mô hình 3D mini xoay mượt (*cube, rectangular prism, sphere, trapezoid, crescent, star, clock, beaker...*).
+4. **Quảng Trường 4 Cổng (`Math Category Sorter`):** Kéo thả, bấm cổng 3D hoặc phím `1–4` / mũi tên để phân loại theo **4 Mạch kiến thức** hoặc **4 Nhóm thành phần phép tính (`+ − × ÷`)**, kèm thanh phản hồi xanh lá cố định hiển thị rõ nghĩa tiếng Việt ngay khi xếp đúng.
+5. **Tháp Biểu Đồ, Xác Suất & Đúng/Sai (`Mini Chart, Probability & T/F Blitz`):** Biểu đồ cột 3D tương tác, Hũ thủy tinh Xác suất 3D và thẻ Đúng/Sai tốc độ (`T`/`F`), kèm danh sách chip **"Từ vựng trong câu này"** giải nghĩa toàn bộ từ khóa/đối tượng bấm nghe được.
+6. **Phòng Thí Nghiệm Nghe Lệnh 3D (`Listen & Act 3D Lab`):** 27 nhiệm vụ luyện nghe khẩu lệnh toán học tiếng Anh với nút **Nghe lại (1.0x)**, **Nghe chậm (0.75x)**, **Hiện chữ gợi ý**, tương tác trực tiếp trên **Đồng hồ 3D**, **Bình chia vạch chất lỏng 3D (0–1000 ml / 1 L)** và **Bàn hình học & so sánh độ dài 3D**.
+7. **Xếp Khối Thành Câu 3D (`3D Math Sentence Builder`):** 34 câu toán học và mẫu câu lập luận Mục 1.3.viii chia 2 cấp độ (Cấp 1: 4–6 khối có đánh dấu khối mở đầu; Cấp 2: 7–10 khối + 1 khối từ "bẫy" thừa), khối từ 3D bay lên bệ đá phát sáng, đọc trọn câu khi hoàn thành và giải nghĩa từng từ khóa lẫn từ bẫy.
 
 ## Cài đặt và Chạy Local
 

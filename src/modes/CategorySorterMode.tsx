@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { GripHorizontal, Layers, Sparkles, Volume2 } from 'lucide-react';
+import { CheckCircle2, GripHorizontal, Layers, Sparkles, Volume2 } from 'lucide-react';
 import type {
   CurriculumScope,
   KnowledgeStrand,
@@ -112,7 +112,16 @@ export const CategorySorterMode: React.FC<CategorySorterModeProps> = ({
     chosenGate: GateDef;
     trueGate: GateDef;
   }>(null);
+  const [lastCorrectInfo, setLastCorrectInfo] = useState<null | {
+    word: string;
+    vi: string;
+    gateTitle: string;
+    gateSubtitle: string;
+    explanation: string;
+    isFresh: boolean;
+  }>(null);
   const [dragOverGate, setDragOverGate] = useState<number | null>(null);
+  const advanceTimerRef = useRef<number | null>(null);
 
   const missedIdsRef = useRef<string[]>([]);
   const startTimeRef = useRef(Date.now());
@@ -120,6 +129,10 @@ export const CategorySorterMode: React.FC<CategorySorterModeProps> = ({
 
   // Reset round
   useEffect(() => {
+    if (advanceTimerRef.current !== null) {
+      window.clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
     engine?.setMode('category-sorter');
     engine?.setSorterGates(
       gates.map((g) => ({ title: g.title, subtitle: g.subtitle, colorHex: g.colorHex }))
@@ -130,9 +143,18 @@ export const CategorySorterMode: React.FC<CategorySorterModeProps> = ({
     setCombo(0);
     setMaxCombo(0);
     setAnswered(null);
+    setLastCorrectInfo(null);
     missedIdsRef.current = [];
     startTimeRef.current = Date.now();
   }, [engine, scenario, curriculumScope, roundKey, gates]);
+
+  useEffect(() => {
+    return () => {
+      if (advanceTimerRef.current !== null) {
+        window.clearTimeout(advanceTimerRef.current);
+      }
+    };
+  }, []);
 
   // Sync active 3D word block on stage
   useEffect(() => {
@@ -194,9 +216,22 @@ export const CategorySorterMode: React.FC<CategorySorterModeProps> = ({
         audioService.playCorrect(nextCombo);
         audioService.speak(word);
         setAnswered({ isCorrect: true, chosenGate, trueGate });
-        setTimeout(() => advanceOrFinish(nextCorrect, nextScore, nextMax), 650);
+        setLastCorrectInfo({
+          word,
+          vi: current.vi,
+          gateTitle: trueGate.title,
+          gateSubtitle: trueGate.subtitle,
+          explanation: current.explanation,
+          isFresh: true,
+        });
+        advanceTimerRef.current = window.setTimeout(() => {
+          advanceTimerRef.current = null;
+          setLastCorrectInfo((prev) => (prev ? { ...prev, isFresh: false } : null));
+          advanceOrFinish(nextCorrect, nextScore, nextMax);
+        }, 1550);
       } else {
         setCombo(0);
+        setLastCorrectInfo(null);
         missedIdsRef.current.push(current.id);
         audioService.playWrong();
         audioService.speak(word);
@@ -285,6 +320,41 @@ export const CategorySorterMode: React.FC<CategorySorterModeProps> = ({
             )}
           </div>
         </div>
+
+        {/* Persistent Green Correct-Learning Feedback Bar (stays visible until next card is answered!) */}
+        {lastCorrectInfo && !(answered && !answered.isCorrect) && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-3.5 py-2 transition-colors ${
+              lastCorrectInfo.isFresh
+                ? 'animate-pop-in border-[#2ca86e] bg-[#e6f9ef] text-[#115032]'
+                : 'border-[#8fd6b2] bg-[#f3fbf6] text-[#175b3a]'
+            }`}
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-[#2ca86e]" />
+              <div className="min-w-0 text-xs sm:text-sm">
+                <span className="font-display font-extrabold">
+                  {lastCorrectInfo.isFresh ? 'Chính xác!' : 'Vừa học đúng:'}{' '}
+                  {lastCorrectInfo.word} = {lastCorrectInfo.vi}
+                </span>{' '}
+                <span className="font-semibold text-[#236a48]">
+                  — thuộc {lastCorrectInfo.gateSubtitle} ({lastCorrectInfo.gateTitle})
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => audioService.speak(lastCorrectInfo.word, true)}
+              className="clay-btn h-8 shrink-0 px-2.5 text-xs"
+              aria-label={`Nghe lại ${lastCorrectInfo.word}`}
+            >
+              <Volume2 className="h-3.5 w-3.5 text-[#0d8291]" />
+              <span>Nghe lại</span>
+            </button>
+          </div>
+        )}
 
         {/* Draggable Active Word Token */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">

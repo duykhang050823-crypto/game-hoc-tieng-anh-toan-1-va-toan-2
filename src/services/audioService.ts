@@ -113,7 +113,7 @@ class AudioAndSpeechService {
     });
   }
 
-  public speak(text: string, force = false) {
+  public speak(text: string, force = false, rate = 0.92) {
     if ((!this.speechEnabled && !force) || typeof window === 'undefined') return;
     if (!('speechSynthesis' in window)) return;
 
@@ -128,7 +128,7 @@ class AudioAndSpeechService {
       const utter = new SpeechSynthesisUtterance(cleanText);
       const targetLang = this.spelling === 'UK' ? 'en-GB' : 'en-US';
       utter.lang = targetLang;
-      utter.rate = 0.92;
+      utter.rate = Math.max(0.55, Math.min(1.2, rate));
       utter.pitch = 1.04;
 
       const voices = window.speechSynthesis.getVoices();

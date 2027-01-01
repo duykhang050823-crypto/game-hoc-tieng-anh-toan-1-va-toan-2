@@ -5,6 +5,7 @@ import {
   createClayMaterial,
   createCrystalMaterial,
   createGlassJarMaterial,
+  createMathVisualCardTexture,
   disposeObjectTree,
   PALETTE,
 } from './materialKit';
@@ -392,6 +393,43 @@ interface Card3DRig {
   basePos: THREE.Vector3;
 }
 
+/**
+ * Only concrete 3D geometric shapes & physical math objects mount a miniature 3D mesh on
+ * 3D Memory Flip cards. Numbers, place-value, fractions, and arithmetic/comparison operators
+ * render as ultra-crisp, non-overlapping high-DPI math diagram faces (true Dual Coding!).
+ */
+const CONCRETE_3D_CARD_CUES = new Set<VisualCueType>([
+  'cube',
+  'rectangular_prism',
+  'sphere',
+  'circle',
+  'semicircle',
+  'triangle',
+  'square',
+  'rectangle',
+  'quadrilateral',
+  'trapezoid',
+  'oval',
+  'crescent',
+  'kite',
+  'star',
+  'heart',
+  'arrow',
+  'cross',
+  'pie',
+  'line_segment',
+  'broken_lines',
+  'line',
+  'point',
+  'clock',
+  'ruler',
+  'beaker',
+  'scale',
+  'bar_chart',
+  'tally',
+  'prob_jar',
+]);
+
 export class VisualMatchSceneController {
   public readonly root = new THREE.Group();
   private readonly vfx: VfxSystem;
@@ -407,7 +445,7 @@ export class VisualMatchSceneController {
     this.root.add(this.stageGroup);
   }
 
-  public setOpenMatchModel(cue: VisualCueType, title?: string) {
+  public setOpenMatchModel(cue: VisualCueType, title?: string, subLabel?: string) {
     this.mode = 'open';
     this.clearStage();
 
@@ -432,7 +470,7 @@ export class VisualMatchSceneController {
     ring.position.set(0, 0.0, 0);
     this.stageGroup.add(ring);
 
-    const model = createMathVisualMesh(cue);
+    const model = createMathVisualMesh(cue, undefined, subLabel);
     model.scale.setScalar(1.48);
     model.position.set(0, 1.15, 0);
     this.stageGroup.add(model);
@@ -445,9 +483,12 @@ export class VisualMatchSceneController {
         width: 440,
         height: 140,
       });
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-      sp.position.set(0, 2.35, 0);
-      sp.scale.set(2.45, 0.78, 1);
+      const sp = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })
+      );
+      sp.position.set(0, 2.62, 0);
+      sp.scale.set(2.4, 0.76, 1);
+      sp.renderOrder = 8;
       this.stageGroup.add(sp);
     }
   }
@@ -506,18 +547,30 @@ export class VisualMatchSceneController {
       const pivot = new THREE.Group();
       pivot.position.set(x, y, 0);
 
-      // Front revealed face texture with solid cream fill so box corners never look black
-      const frontTex = createBadgeTexture({
-        title: st.kind === 'word' ? st.label : st.subLabel ?? '',
-        subtitle: st.kind === 'word' ? 'English' : undefined,
-        bgColor: st.kind === 'word' ? '#fffdf7' : '#eef9f4',
-        borderColor: st.kind === 'word' ? '#f2643d' : '#2ca86e',
-        textColor: '#17304f',
-        opaqueFill: '#fff8ec',
-        width: 380,
-        height: 320,
-      });
-      const frontMat = new THREE.MeshStandardMaterial({ map: frontTex, roughness: 0.48 });
+      const mount3DShape =
+        st.kind === 'visual' && Boolean(st.visualCue) && CONCRETE_3D_CARD_CUES.has(st.visualCue!);
+
+      // Front revealed face texture: word cards vs true Dual-Coding visual cards (ZERO overlap!)
+      const frontTex =
+        st.kind === 'word'
+          ? createBadgeTexture({
+              title: st.label,
+              subtitle: 'English',
+              bgColor: '#fffdf7',
+              borderColor: '#f2643d',
+              textColor: '#17304f',
+              opaqueFill: '#fff8ec',
+              width: 380,
+              height: 320,
+            })
+          : createMathVisualCardTexture({
+              cue: st.visualCue ?? 'number',
+              subLabel: st.subLabel,
+              has3DMeshOnCard: mount3DShape,
+              width: 380,
+              height: 320,
+            });
+      const frontMat = new THREE.MeshStandardMaterial({ map: frontTex, roughness: 0.46 });
 
       // Box with face 4 (+Z) = back (?), face 5 (-Z) = front (revealed after 180° Y flip!)
       const materials = [edgeMat, edgeMat, edgeMat, edgeMat, backMat, frontMat];
@@ -529,11 +582,13 @@ export class VisualMatchSceneController {
       this.pickables.push(slab);
 
       let visualObj: THREE.Object3D | undefined;
-      if (st.kind === 'visual' && st.visualCue) {
+      if (mount3DShape && st.visualCue) {
         const mini = createMathVisualMesh(st.visualCue);
-        mini.scale.setScalar(0.66);
-        mini.position.set(0, st.subLabel ? 0.16 : 0, -0.32);
+        // Bounded cleanly inside the upper circular spotlight mat, strictly above any bottom unit label
+        mini.scale.setScalar(st.subLabel ? 0.48 : 0.56);
+        mini.position.set(0, st.subLabel ? 0.22 : 0.02, -0.34);
         mini.rotation.y = Math.PI;
+        mini.visible = st.flipped || st.matched;
         pivot.add(mini);
         visualObj = mini;
       }

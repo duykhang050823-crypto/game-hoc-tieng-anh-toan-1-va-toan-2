@@ -52,7 +52,7 @@ export const TopHud: React.FC<TopHudProps> = ({
   const isHub = activeMode === 'hub';
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex flex-wrap items-center justify-between gap-2 p-3 sm:px-5 sm:py-3.5">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex flex-wrap items-center justify-between gap-2 p-2.5 sm:px-4 sm:py-3 lg:flex-nowrap">
       {/* Left Cluster: Brand / Home + Curriculum Filter + US/UK Toggle */}
       <div className="pointer-events-auto flex flex-wrap items-center gap-2">
         {isHub ? (

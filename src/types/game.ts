@@ -9,7 +9,9 @@ export type GameModeId =
   | 'falling-words'
   | 'visual-match'
   | 'category-sorter'
-  | 'chart-prob-tf';
+  | 'chart-prob-tf'
+  | 'listen-lab'
+  | 'sentence-builder';
 
 export type KnowledgeStrand =
   | 'numbers_ops'
@@ -179,6 +181,88 @@ export interface TrueFalseQuestion {
 }
 
 export type Mode5Question = ChartQuestion | ProbabilityQuestion | TrueFalseQuestion;
+
+// =========================================================================
+// MODE 6: LISTEN & ACT 3D LAB TYPES
+// =========================================================================
+export interface ClockLabTask {
+  id: string;
+  kind: 'clock';
+  commandUS: string;
+  commandUK?: string;
+  commandVi: string;
+  targetHour: number; // 1..12
+  targetMinute: number; // 0, 15, 30, 45
+  feedback: string;
+  vocabIds: string[];
+  extraGlossaryTerms?: string[];
+  curriculum: CurriculumTag[];
+}
+
+export interface LiquidLabTask {
+  id: string;
+  kind: 'liquid';
+  commandUS: string;
+  commandUK?: string;
+  commandVi: string;
+  targetMl: number; // 100..1000
+  feedback: string;
+  vocabIds: string[];
+  extraGlossaryTerms?: string[];
+  curriculum: CurriculumTag[];
+}
+
+export interface LabObjectOption {
+  id: string;
+  labelEn: string;
+  labelVi: string;
+  visualCue?: VisualCueType;
+  compareProp?: {
+    kind: 'pencil' | 'crayon' | 'cylinder';
+    lengthScale: number; // e.g., 0.55, 0.9, 1.3
+    colorHex: string;
+  };
+}
+
+export interface ShapeCompareLabTask {
+  id: string;
+  kind: 'shape_compare';
+  commandUS: string;
+  commandUK?: string;
+  commandVi: string;
+  objects: LabObjectOption[];
+  correctObjectId: string;
+  feedback: string;
+  vocabIds: string[];
+  extraGlossaryTerms?: string[];
+  curriculum: CurriculumTag[];
+}
+
+export type ListenLabTask = ClockLabTask | LiquidLabTask | ShapeCompareLabTask;
+
+// =========================================================================
+// MODE 7: 3D MATH SENTENCE BUILDER TYPES
+// =========================================================================
+export interface SentenceBuilderQuestion {
+  id: string;
+  level: 1 | 2;
+  /** Ordered correct tokens (each token is a 3D block) */
+  tokensUS: string[];
+  tokensUK?: string[];
+  /** Optional single distractor "trap" token for Level 2 */
+  trapTokenUS?: string;
+  trapTokenUK?: string;
+  trapExplanation?: string;
+  /** Natural Vietnamese translation of the full sentence */
+  viTranslation: string;
+  /** Pedagogical explanation & grammar note */
+  feedback: string;
+  /** Key vocab IDs for Spaced Retrieval & keyword glossary */
+  vocabIds: string[];
+  /** Extra math phrases/keywords to explain in the glossary strip */
+  keywordTokens?: string[];
+  curriculum: CurriculumTag[];
+}
 
 export type MasteryStatus = 'unseen' | 'reviewing' | 'mastered';
 

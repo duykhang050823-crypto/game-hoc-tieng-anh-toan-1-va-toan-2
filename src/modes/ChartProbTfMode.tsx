@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, Check, FlaskConical, Sparkles, Volume2, X } from 'lucide-react';
+import { BarChart3, BookMarked, Check, FlaskConical, Sparkles, Volume2, X } from 'lucide-react';
 import type {
   CurriculumScope,
   Mode5Question,
@@ -7,7 +7,12 @@ import type {
   SpellingStandard,
 } from '../types/game';
 import { MODE5_BANK } from '../data/chartProbBank';
-import { adaptSpelling, matchesCurriculumScope } from '../utils/spelling';
+import { adaptSpelling, matchesCurriculumScope, normalizeAnswer } from '../utils/spelling';
+import {
+  glossaryFromVocabId,
+  lookupGlossaryItem,
+  type GlossaryChipItem,
+} from '../utils/vocabLookup';
 import { audioService } from '../services/audioService';
 import type { MathIslandEngine } from '../engine/MathIslandEngine';
 import { TaskFeedbackBanner } from '../components/GameOverlays';
@@ -29,6 +34,59 @@ function shuffle<T>(arr: T[]): T[] {
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
+}
+
+/**
+ * Collects ALL key vocabulary items appearing in a Mode 5 question:
+ * - Bar Chart: all 4 chart items + chart/comparison math terms
+ * - Probability Jar: all probability options + jar 3D object types + probability terms
+ * - True / False: all core math terms appearing in the statement
+ */
+function buildQuestionGlossary(
+  q: Mode5Question,
+  spelling: SpellingStandard
+): GlossaryChipItem[] {
+  const items: GlossaryChipItem[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (item: GlossaryChipItem | null) => {
+    if (!item) return;
+    const norm = normalizeAnswer(item.en);
+    if (!norm || /^\d+$/.test(norm) || seen.has(norm)) return;
+    seen.add(norm);
+    items.push(item);
+  };
+
+  if (q.kind === 'bar_chart') {
+    // 1. All 4 bar objects (e.g., Lion, Crocodile, Hippo, Monkey)
+    for (const bar of q.bars) {
+      pushUnique(lookupGlossaryItem(bar.label, spelling));
+    }
+    // 2. All math/data terms from vocabIds
+    for (const id of q.vocabIds) {
+      pushUnique(glossaryFromVocabId(id, spelling));
+    }
+  } else if (q.kind === 'probability_jar') {
+    // 1. All probability choices shown (Certain, Likely, Equal probability, Unlikely, Impossible...)
+    for (const opt of q.options) {
+      pushUnique(lookupGlossaryItem(opt, spelling));
+    }
+    // 2. Jar contents (e.g., Red sphere, Golden star...)
+    for (const content of q.jarContents) {
+      pushUnique(lookupGlossaryItem(content.label, spelling));
+    }
+    // 3. Remaining probability vocabulary from vocabIds
+    for (const id of q.vocabIds) {
+      pushUnique(glossaryFromVocabId(id, spelling));
+    }
+  } else {
+    // True / False: core math vocabulary in the statement
+    for (const id of q.vocabIds) {
+      pushUnique(glossaryFromVocabId(id, spelling));
+    }
+  }
+
+  return items;
 }
 
 export const ChartProbTfMode: React.FC<ChartProbTfModeProps> = ({
@@ -296,7 +354,7 @@ export const ChartProbTfMode: React.FC<ChartProbTfModeProps> = ({
             </div>
           )
         ) : (
-          <div className="mt-4">
+          <div className="mt-4 space-y-2.5">
             <TaskFeedbackBanner
               isCorrect={answered.isCorrect}
               headline={
@@ -309,6 +367,39 @@ export const ChartProbTfMode: React.FC<ChartProbTfModeProps> = ({
               onNext={handleNext}
               nextLabel={qIdx + 1 < questions.length ? 'Thử thách tiếp theo' : 'Xem tổng kết'}
             />
+
+            {/* Full Clickable Question Vocabulary Glossary (shown on BOTH correct & wrong!) */}
+            {(() => {
+              const glossary = buildQuestionGlossary(current, spelling);
+              if (glossary.length === 0) return null;
+              return (
+                <div
+                  className="animate-pop-in rounded-2xl border-2 border-[#e5dac6] bg-[#fffdf8] px-3.5 py-2.5"
+                  aria-label="Từ vựng trong câu này"
+                >
+                  <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-extrabold text-[#46627f]">
+                    <BookMarked className="h-3.5 w-3.5 text-[#0d8291]" />
+                    <span>Từ vựng trong câu này (bấm từng từ để nghe phát âm):</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {glossary.map((chip) => (
+                      <button
+                        key={chip.key + chip.en}
+                        type="button"
+                        onClick={() => audioService.speak(chip.en, true)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#dcd0ba] bg-[#faf6ec] px-2.5 py-1 text-xs font-bold text-[#17304f] transition-colors hover:border-[#0d8291] hover:bg-[#eaf6f8]"
+                      >
+                        <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#0d8291]" />
+                        <span className="font-display font-extrabold text-[#0d8291]">
+                          {chip.en}:
+                        </span>
+                        <span className="text-[#2f4964]">{chip.vi}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>

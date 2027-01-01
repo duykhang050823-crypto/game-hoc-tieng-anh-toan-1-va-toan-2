@@ -283,7 +283,7 @@ export const VOCAB_BANK: VocabEntry[] = [
     explanation: 'Ordinal numbers là số thứ tự (first, second, third...) dùng để chỉ vị trí xếp hạng.',
     exampleEn: 'First, second, and third are ordinal numbers.',
     visualCue: 'number',
-    visualLabel: '1st 2nd',
+    visualLabel: '1st · 2nd · 3rd',
     fallingTier: 3,
   },
   {
@@ -641,7 +641,7 @@ export const VOCAB_BANK: VocabEntry[] = [
     explanation: 'Digit là từng chữ số (0 đến 9) cấu tạo nên một số. Ví dụ: số 45 có hai chữ số là 4 và 5.',
     exampleEn: 'The number 45 has two digits.',
     visualCue: 'number',
-    visualLabel: '0–9',
+    visualLabel: '0 1 2 … 9',
     fallingTier: 1,
   },
   {
@@ -1027,6 +1027,8 @@ export const VOCAB_BANK: VocabEntry[] = [
     sourceRef: 'Mục 3.4.1, 3.4.5 (tr. 27, 30)',
     explanation: 'Ones là hàng đơn vị (ví dụ: trong số 37, chữ số 7 ở hàng ones).',
     exampleEn: 'In 37, the digit 7 is in the ones place.',
+    visualCue: 'number',
+    visualLabel: '1 · 2 · 3',
     fallingTier: 1,
   },
   {
@@ -1039,6 +1041,8 @@ export const VOCAB_BANK: VocabEntry[] = [
     sourceRef: 'Mục 3.4.1, 3.4.5 (tr. 27, 30)',
     explanation: 'Tens là hàng chục (ví dụ: trong số 37, chữ số 3 ở hàng tens).',
     exampleEn: 'In 37, the digit 3 is in the tens place.',
+    visualCue: 'number',
+    visualLabel: '10 · 20 · 30',
     fallingTier: 1,
   },
   {
@@ -1053,7 +1057,7 @@ export const VOCAB_BANK: VocabEntry[] = [
     explanation: 'Hundreds là hàng trăm; hundred là số 100.',
     exampleEn: 'In 245, the digit 2 is in the hundreds place.',
     visualCue: 'number',
-    visualLabel: '100',
+    visualLabel: '100 · 200',
     fallingTier: 2,
   },
   {
@@ -1067,7 +1071,7 @@ export const VOCAB_BANK: VocabEntry[] = [
     sourceRef: 'Mục 3.4.5 (tr. 30), Hình 3.2',
     explanation: 'Thousands là hàng nghìn; thousand là số 1.000.',
     visualCue: 'number',
-    visualLabel: '1000',
+    visualLabel: '1,000',
     fallingTier: 2,
   },
   {
@@ -1080,7 +1084,7 @@ export const VOCAB_BANK: VocabEntry[] = [
     sourceRef: 'Hình 3.2 (tr. 31)',
     explanation: 'Million là một triệu (1.000.000), xuất hiện trong bảng số đếm mở rộng Hình 3.2.',
     visualCue: 'number',
-    visualLabel: '1M',
+    visualLabel: '1,000,000',
     fallingTier: 2,
   },
   {
@@ -1092,6 +1096,8 @@ export const VOCAB_BANK: VocabEntry[] = [
     strand: 'numbers_ops',
     sourceRef: 'Mục 3.4.5 (tr. 30)',
     explanation: 'Whole tens là các số tròn chục như 10, 20, 30, ..., 90.',
+    visualCue: 'number',
+    visualLabel: '10 · 20 · 90',
     fallingTier: 2,
   },
   {
@@ -1103,6 +1109,8 @@ export const VOCAB_BANK: VocabEntry[] = [
     strand: 'numbers_ops',
     sourceRef: 'Mục 3.4.5 (tr. 30)',
     explanation: 'Whole hundreds là các số tròn trăm như 100, 200, 300, ..., 900.',
+    visualCue: 'number',
+    visualLabel: '100 · 200 · 900',
     fallingTier: 3,
   },
   {

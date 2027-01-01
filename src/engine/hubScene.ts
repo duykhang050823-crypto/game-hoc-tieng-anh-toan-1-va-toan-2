@@ -19,7 +19,7 @@ export const HUB_ISLANDS: IslandStationMeta[] = [
     subtitleEn: 'Fill-in-the-Blank',
     colorHex: '#f2643d',
     colorNum: PALETTE.coral,
-    position: [0, 0.25, 5.45],
+    position: [-2.95, 0.22, 5.55],
   },
   {
     id: 'falling-words',
@@ -27,7 +27,7 @@ export const HUB_ISLANDS: IslandStationMeta[] = [
     subtitleEn: 'Falling Math Words',
     colorHex: '#0d8291',
     colorNum: PALETTE.teal,
-    position: [-5.35, 0.55, 1.55],
+    position: [-6.15, 0.55, 1.35],
   },
   {
     id: 'visual-match',
@@ -35,7 +35,7 @@ export const HUB_ISLANDS: IslandStationMeta[] = [
     subtitleEn: '3D Memory & Match',
     colorHex: '#2ca86e',
     colorNum: PALETTE.meadow,
-    position: [-3.5, 0.4, -4.65],
+    position: [-5.1, 0.48, -3.75],
   },
   {
     id: 'category-sorter',
@@ -43,7 +43,7 @@ export const HUB_ISLANDS: IslandStationMeta[] = [
     subtitleEn: '4-Gate Sorter',
     colorHex: '#e89b14',
     colorNum: PALETTE.gold,
-    position: [3.5, 0.42, -4.65],
+    position: [0, 0.62, -6.25],
   },
   {
     id: 'chart-prob-tf',
@@ -51,7 +51,23 @@ export const HUB_ISLANDS: IslandStationMeta[] = [
     subtitleEn: 'Chart, Prob & T/F',
     colorHex: '#d96b96',
     colorNum: PALETTE.berry,
-    position: [5.35, 0.55, 1.55],
+    position: [5.1, 0.48, -3.75],
+  },
+  {
+    id: 'listen-lab',
+    titleVi: '6. Phòng Nghe 3D',
+    subtitleEn: 'Listen & Act 3D Lab',
+    colorHex: '#2d9cdb',
+    colorNum: PALETTE.skyBlue,
+    position: [6.15, 0.55, 1.35],
+  },
+  {
+    id: 'sentence-builder',
+    titleVi: '7. Xếp Câu 3D',
+    subtitleEn: 'Sentence Builder',
+    colorHex: '#e07a2f',
+    colorNum: 0xe07a2f,
+    position: [2.95, 0.22, 5.55],
   },
 ];
 
@@ -103,21 +119,22 @@ export class HubSceneController {
 
     // 2. Instanced Stylized Clay Trees on Central & Satellite Islands (low draw calls!)
     const treePositions: [number, number, number, number][] = [
-      [-1.95, 0.22, -1.2, 0.92],
-      [2.05, 0.22, -1.0, 0.85],
-      [-1.7, 0.22, 1.55, 0.72],
-      [1.85, 0.22, 1.45, 0.78],
-      // Trees around satellites
-      [-7.4, 0.82, 0.6, 0.68],
-      [7.4, 0.82, 0.8, 0.68],
-      [-5.2, 0.62, -6.2, 0.7],
-      [5.2, 0.68, -6.1, 0.72],
-      [-1.6, 0.52, 7.2, 0.66],
-      [1.6, 0.52, 7.2, 0.66],
+      [-1.95, 0.22, -1.2, 0.9],
+      [2.05, 0.22, -1.0, 0.84],
+      [-1.65, 0.22, 1.5, 0.7],
+      [1.75, 0.22, 1.45, 0.75],
+      // Trees around 7 satellites
+      [-7.4, 0.72, 0.2, 0.62],
+      [7.4, 0.72, 0.2, 0.62],
+      [-6.2, 0.62, -4.8, 0.64],
+      [6.2, 0.62, -4.8, 0.64],
+      [0, 0.78, -7.6, 0.68],
+      [-4.2, 0.4, 6.4, 0.62],
+      [4.2, 0.4, 6.4, 0.62],
     ];
     this.buildInstancedTrees(treePositions);
 
-    // 3. Five Distinct Themed Satellite Islands + Stepping-Stone Sky Bridges
+    // 3. Seven Distinct Themed Satellite Islands + Stepping-Stone Sky Bridges
     const steppingPositions: THREE.Vector3[] = [];
 
     HUB_ISLANDS.forEach((meta, idx) => {
@@ -125,12 +142,12 @@ export class HubSceneController {
       group.position.set(...meta.position);
       this.root.add(group);
 
-      const base = createFloatingIslandBase(2.05, 2.4, 0x62cf93, PALETTE.islandStone);
+      const base = createFloatingIslandBase(1.85, 2.25, 0x62cf93, PALETTE.islandStone);
       group.add(base);
 
       // Glowing beacon selection ring
       const beaconRing = new THREE.Mesh(
-        new THREE.TorusGeometry(2.18, 0.08, 10, 36),
+        new THREE.TorusGeometry(1.96, 0.075, 10, 36),
         new THREE.MeshStandardMaterial({
           color: meta.colorNum,
           emissive: meta.colorNum,
@@ -147,27 +164,26 @@ export class HubSceneController {
       propGroup.position.y = 0.22;
       group.add(propGroup);
 
-      // Crisp floating billboard sign positioned cleanly so central mascot & top HUD stay clear
+      // Crisp floating billboard sign positioned cleanly with zero overlap across all 7 stations
       const signTex = createBadgeTexture({
         title: meta.titleVi,
         subtitle: meta.subtitleEn,
         borderColor: meta.colorHex,
         accentDotColor: meta.colorHex,
-        width: 500,
-        height: 176,
+        width: 480,
+        height: 170,
       });
       const signMat = new THREE.SpriteMaterial({ map: signTex, transparent: true, depthTest: false });
       const sign = new THREE.Sprite(signMat);
-      // Place front island (#1) badge slightly lower/closer so central owl mascot stays 100% visible!
-      const signY = meta.id === 'fill-blank' ? 2.15 : 2.52;
-      sign.position.set(0, signY, meta.id === 'fill-blank' ? 0.6 : 0);
-      sign.scale.set(2.85, 1.0, 1);
+      const isFrontPair = meta.id === 'fill-blank' || meta.id === 'sentence-builder';
+      sign.position.set(0, isFrontPair ? 2.25 : 2.48, isFrontPair ? 0.35 : 0);
+      sign.scale.set(2.58, 0.91, 1);
       sign.renderOrder = 10;
       group.add(sign);
 
       // Invisible generous raycast hit proxy cylinder
       const hitMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(2.35, 2.1, 3.8, 12),
+        new THREE.CylinderGeometry(2.15, 1.95, 3.6, 12),
         new THREE.MeshBasicMaterial({ visible: false })
       );
       hitMesh.position.y = 1.1;
@@ -191,24 +207,24 @@ export class HubSceneController {
       for (let s = 1; s <= 4; s++) {
         const t = 0.34 + (s / 5) * 0.42;
         const pt = new THREE.Vector3().lerpVectors(start, end, t);
-        pt.y += Math.sin(t * Math.PI) * 0.35 - 0.1;
+        pt.y += Math.sin(t * Math.PI) * 0.32 - 0.1;
         steppingPositions.push(pt);
       }
 
       // Orbiting mini geometric relic near each bridge
       const relic = createMathVisualMesh(
-        (['star', 'cube', 'triangle', 'quadrilateral', 'sphere'] as const)[idx],
+        (['star', 'cube', 'triangle', 'quadrilateral', 'sphere', 'clock', 'beaker'] as const)[idx],
         meta.colorNum
       );
-      relic.scale.setScalar(0.36);
+      relic.scale.setScalar(0.32);
       const mid = new THREE.Vector3().lerpVectors(start, end, 0.56);
-      relic.position.set(mid.x, mid.y + 1.5, mid.z);
+      relic.position.set(mid.x, mid.y + 1.4, mid.z);
       this.root.add(relic);
       this.floatingRelics.push({
         mesh: relic,
-        baseY: mid.y + 1.5,
-        speed: 1.2 + idx * 0.18,
-        phase: idx * 1.3,
+        baseY: mid.y + 1.4,
+        speed: 1.15 + idx * 0.14,
+        phase: idx * 1.1,
       });
     });
 
@@ -373,6 +389,43 @@ export class HubSceneController {
           const m = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), createClayMaterial(mc));
           m.position.set(mx, my, mz);
           g.add(m);
+        });
+        break;
+      }
+      case 'listen-lab': {
+        // Station 6 Monument: Mini 3D Clock + Translucent Measuring Beaker with blue water!
+        const bench = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.22, 0.85), creamMat);
+        bench.position.y = 0.12;
+        bench.castShadow = true;
+        g.add(bench);
+        const miniClock = createMathVisualMesh('clock', PALETTE.teal);
+        miniClock.scale.setScalar(0.62);
+        miniClock.position.set(-0.46, 0.72, 0.05);
+        const miniBeaker = createMathVisualMesh('beaker', PALETTE.skyBlue);
+        miniBeaker.scale.setScalar(0.68);
+        miniBeaker.position.set(0.46, 0.68, 0.05);
+        g.add(miniClock, miniBeaker);
+        break;
+      }
+      case 'sentence-builder': {
+        // Station 7 Monument: Stone Pedestal + Glowing Raised Word Blocks!
+        const dais = new THREE.Mesh(
+          new THREE.BoxGeometry(1.75, 0.26, 0.82),
+          createClayMaterial(PALETTE.islandStone)
+        );
+        dais.position.y = 0.14;
+        dais.castShadow = true;
+        g.add(dais);
+        const blockCols = [PALETTE.coral, PALETTE.gold, PALETTE.teal];
+        blockCols.forEach((bc, bi) => {
+          const blk = new THREE.Mesh(
+            new THREE.BoxGeometry(0.44, 0.44, 0.36),
+            createCrystalMaterial(bc, 0.38)
+          );
+          blk.position.set((bi - 1) * 0.54, 0.58 + (bi === 1 ? 0.18 : 0), 0);
+          blk.rotation.y = (bi - 1) * 0.15;
+          blk.castShadow = true;
+          g.add(blk);
         });
         break;
       }
