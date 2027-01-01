@@ -1,0 +1,232 @@
+@import "tailwindcss";
+
+:root {
+  /* Sunlit Clay-Pastel Math Island Palette (Anti-AI-Slop, High Contrast >= 4.5:1) */
+  --sky-zenith: #4da8f2;
+  --sky-mid: #9fd8ff;
+  --sky-horizon: #e6f6ff;
+
+  --clay-surface: #fffdf8;
+  --clay-surface-alt: #f5efe2;
+  --clay-border: #e0d4be;
+  --clay-shadow: rgba(24, 49, 79, 0.14);
+
+  --ink-primary: #17304f;
+  --ink-secondary: #43607f;
+  --ink-muted: #5d7896;
+
+  --accent-coral: #f2643d;
+  --accent-coral-dark: #c94723;
+  --accent-teal: #0d8291;
+  --accent-teal-dark: #095f6b;
+  --accent-meadow: #2ca86e;
+  --accent-meadow-dark: #1d8052;
+  --accent-gold: #e89b14;
+  --accent-gold-soft: #fff4d6;
+  --accent-crimson: #d93f4b;
+  --accent-crimson-soft: #fff0f1;
+
+  --font-display: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  --font-body: 'Nunito', 'Be Vietnam Pro', system-ui, sans-serif;
+  --font-math: 'Space Grotesk', 'Be Vietnam Pro', monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font-body);
+  color: var(--ink-primary);
+  background: linear-gradient(180deg, var(--sky-zenith) 0%, var(--sky-mid) 58%, var(--sky-horizon) 100%);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+/* Tactile Clay Panel */
+.clay-panel {
+  background: rgba(255, 253, 248, 0.94);
+  border: 2px solid var(--clay-border);
+  box-shadow:
+    0 4px 0 var(--clay-border),
+    0 12px 28px var(--clay-shadow);
+  backdrop-filter: blur(10px);
+}
+
+.clay-panel-solid {
+  background: var(--clay-surface);
+  border: 2px solid var(--clay-border);
+  box-shadow:
+    0 5px 0 var(--clay-border),
+    0 14px 32px var(--clay-shadow);
+}
+
+/* Tactile Pressable Clay Button */
+.clay-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: 14px;
+  border: 2px solid var(--clay-border);
+  background: var(--clay-surface);
+  color: var(--ink-primary);
+  box-shadow: 0 4px 0 var(--clay-border), 0 6px 14px rgba(23, 48, 79, 0.08);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.clay-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--clay-border), 0 10px 20px rgba(23, 48, 79, 0.12);
+}
+
+.clay-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 2px 0 var(--clay-border), 0 2px 6px rgba(23, 48, 79, 0.1);
+}
+
+.clay-btn:focus-visible {
+  outline: 3px solid var(--accent-teal);
+  outline-offset: 2px;
+}
+
+.clay-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.clay-btn-primary {
+  background: var(--accent-coral);
+  border-color: var(--accent-coral-dark);
+  color: #ffffff;
+  box-shadow: 0 4px 0 var(--accent-coral-dark), 0 8px 18px rgba(242, 100, 61, 0.28);
+}
+
+.clay-btn-primary:hover:not(:disabled) {
+  background: #ff7049;
+  box-shadow: 0 6px 0 var(--accent-coral-dark), 0 12px 22px rgba(242, 100, 61, 0.34);
+}
+
+.clay-btn-primary:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--accent-coral-dark);
+}
+
+.clay-btn-teal {
+  background: var(--accent-teal);
+  border-color: var(--accent-teal-dark);
+  color: #ffffff;
+  box-shadow: 0 4px 0 var(--accent-teal-dark), 0 8px 18px rgba(13, 130, 145, 0.24);
+}
+
+.clay-btn-teal:hover:not(:disabled) {
+  background: #1094a5;
+  box-shadow: 0 6px 0 var(--accent-teal-dark), 0 12px 22px rgba(13, 130, 145, 0.3);
+}
+
+.clay-btn-teal:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--accent-teal-dark);
+}
+
+.clay-btn-meadow {
+  background: var(--accent-meadow);
+  border-color: var(--accent-meadow-dark);
+  color: #ffffff;
+  box-shadow: 0 4px 0 var(--accent-meadow-dark), 0 8px 18px rgba(44, 168, 110, 0.24);
+}
+
+.clay-btn-meadow:hover:not(:disabled) {
+  background: #33b87a;
+  box-shadow: 0 6px 0 var(--accent-meadow-dark), 0 12px 22px rgba(44, 168, 110, 0.3);
+}
+
+.clay-btn-meadow:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--accent-meadow-dark);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-math {
+  font-family: var(--font-math);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek scrollbars for Word Vault & Modals */
+.clay-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.clay-scroll::-webkit-scrollbar-track {
+  background: var(--clay-surface-alt);
+  border-radius: 999px;
+}
+
+.clay-scroll::-webkit-scrollbar-thumb {
+  background: #c7baa4;
+  border-radius: 999px;
+}
+
+.clay-scroll::-webkit-scrollbar-thumb:hover {
+  background: #ab9c84;
+}
+
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-pop-in {
+  animation: pop-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes shake-soft {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  45% { transform: translateX(6px); }
+  70% { transform: translateX(-4px); }
+  85% { transform: translateX(3px); }
+}
+
+.animate-shake {
+  animation: shake-soft 340ms ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop-in,
+  .animate-shake {
+    animation: none !important;
+  }
+  .clay-btn {
+    transition: none !important;
+  }
+}
