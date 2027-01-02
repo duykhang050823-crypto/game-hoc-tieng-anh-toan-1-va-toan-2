@@ -4,7 +4,7 @@ Web app trò chơi giáo dục 3D tương tác giúp học sinh Tiểu học (L�
 
 ## Tính năng nổi bật
 
-- **Không gian 3D "Đảo Toán Học trên mây":** Dựng hoàn toàn bằng Three.js procedural geometry (không phụ thuộc asset ngoài), tối ưu 60 FPS với `InstancedMesh`, tự động giải phóng bộ nhớ GPU (`dispose()`) khi chuyển chế độ và hỗ trợ `prefers-reduced-motion`.
+- **Không gian 3D phong cách Genshin Impact (Stylized-Realistic Natlan):** Địa hình 7 đảo nổi vách đá trầm tích đất nung pha vân xanh ngọc lam bằng Triplanar Terrain Blending Shader, thảm cỏ xanh ngọc–vàng nắng cùng lối mòn đất, vật liệu PBR tự sinh (Albedo + Normal + Roughness), cầu gỗ vòm có đèn lồng phát sáng, kính khúc xạ vật lý (`MeshPhysicalMaterial`), ánh sáng HDRI bầu trời xanh tạo bóng đổ xanh thiên thanh, sương mù thung lũng khí quyển, viễn cảnh cao nguyên mở và hậu kỳ Selective Bloom + Color Grading. Hỗ trợ nút chuyển **Đồ họa: Genshin (Cao) / Tiêu chuẩn (Nhẹ)** giữ vững 60 FPS (< 70 draw calls), tự động giải phóng bộ nhớ GPU (`dispose()`) và tôn trọng `prefers-reduced-motion`.
 - **Chuẩn học thuật & Sư phạm:**
   - Hiệu đính chuẩn các thuật ngữ: `Circle`, `Difference = Hiệu`, `9 divided by 3 equals 3`, `According to`.
   - Bộ lọc 3 phạm vi: **Lớp 1**, **Lớp 2 chuẩn CT GDPT 2018**, và **Mở rộng (Phiếu bài tập & Lớp 3: one half, one third, one fourth, perimeter)**.
@@ -42,4 +42,4 @@ npm run preview
 ## Công nghệ sử dụng
 
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Lucide React
-- **Đồ họa 3D & Âm thanh:** Three.js (WebGLRenderer, OrbitControls, RoomEnvironment, Procedural Geometry & VFX), Web Audio API, Web Speech API
+- **Đồ họa 3D & Âm thanh:** Three.js (WebGLRenderer, EffectComposer, Selective UnrealBloomPass, Genshin Color Grading ShaderPass, Procedural HDRI PMREM, Triplanar Terrain Blending, Procedural PBR Maps, GLTF/Draco Pipeline, InstancedMesh Wind-Sway Foliage & VFX), Web Audio API, Web Speech API

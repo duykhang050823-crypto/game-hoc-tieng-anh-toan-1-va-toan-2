@@ -37,6 +37,7 @@ export function createDefaultProgress(): PlayerProgress {
     soundEnabled: true,
     speechEnabled: true,
     reducedMotion: Boolean(prefersReduced),
+    graphicsQuality: 'high',
     bestScores: {},
   };
 }

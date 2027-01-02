@@ -125,6 +125,7 @@ export const App: React.FC = () => {
       spelling: progress.spelling,
     });
     engineRef.current?.setReducedMotion(progress.reducedMotion);
+    engineRef.current?.setGraphicsQuality(progress.graphicsQuality);
   }, [progress]);
 
   const enterMode = useCallback((mode: GameModeId) => {
@@ -159,6 +160,7 @@ export const App: React.FC = () => {
       onClickSentenceBlock: (uid) => sentenceBlockRef.current?.(uid),
     });
     engine.setReducedMotion(progress.reducedMotion);
+    engine.setGraphicsQuality(progress.graphicsQuality);
     engineRef.current = engine;
     setEngineReady(engine);
 
@@ -249,6 +251,13 @@ export const App: React.FC = () => {
         onToggleReducedMotion={() => {
           audioService.playClick();
           setProgress((p) => ({ ...p, reducedMotion: !p.reducedMotion }));
+        }}
+        onToggleGraphicsQuality={() => {
+          audioService.playClick();
+          setProgress((p) => ({
+            ...p,
+            graphicsQuality: p.graphicsQuality === 'high' ? 'lite' : 'high',
+          }));
         }}
         onStartQuickReview={() => {
           audioService.playClick();

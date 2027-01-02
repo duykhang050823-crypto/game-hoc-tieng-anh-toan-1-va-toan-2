@@ -1,32 +1,40 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { getAllSharedPbrTextures } from './pbrTextures';
 
 /**
- * Shared Stylized Clay-Pastel Material Kit & GPU Resource Cleanup Helpers.
- * Keeps draw-call shader compilation low and prevents memory leaks across mode transitions.
+ * Shared Stylized Clay-Satin Diorama Material Kit, Procedural Micro-Grain Textures,
+ * Wind-Sway Foliage Shader, Frosted-Glass Badges, and GPU Resource Cleanup Helpers.
  */
 
 export const PALETTE = {
-  grassTop: 0x54c789,
-  grassMid: 0x3eb376,
-  islandStone: 0xd9c2a3,
-  islandClayDark: 0xb79675,
-  woodWarm: 0xd99b66,
-  woodDark: 0xa66a3c,
+  // Reference-matched warm Clay-Diorama sunlit meadow & earthy terracotta palette
+  grassTop: 0x97ca6b,
+  grassMid: 0x7cb553,
+  grassDeep: 0x5c9b43,
+  islandStone: 0xa6815e,
+  islandClayMid: 0x8d6849,
+  islandClayDark: 0x735238,
+  woodWarm: 0xc58550,
+  woodDark: 0x8b5630,
   creamClay: 0xfff8ec,
-  coral: 0xf2643d,
-  teal: 0x0d8291,
-  skyBlue: 0x4caef5,
-  gold: 0xffb830,
+  stoneLight: 0xe9e1d2,
+  coral: 0xf27149,
+  teal: 0x138d9c,
+  skyBlue: 0x5ab7f5,
+  gold: 0xffc247,
   crimson: 0xe5484d,
-  meadow: 0x2ca86e,
+  meadow: 0x3eb376,
   berry: 0xd96b96,
   slateInk: 0x1a3352,
-  cloudWhite: 0xffffff,
+  cloudWhite: 0xfffcf7,
 };
 
 let clayNoiseTexture: THREE.CanvasTexture | null = null;
+let clayBumpTexture: THREE.CanvasTexture | null = null;
+let contactShadowTexture: THREE.CanvasTexture | null = null;
 
-/** Generates a tiny tileable subtle ceramic/clay grain roughness map (baked once). */
+/** Generates a tileable subtle ceramic/clay satin roughness micro-grain map (baked once). */
 export function getClayGrainTexture(): THREE.CanvasTexture {
   if (clayNoiseTexture) return clayNoiseTexture;
   const size = 128;
@@ -41,7 +49,7 @@ export function getClayGrainTexture(): THREE.CanvasTexture {
     return (seed - 1) / 2147483646;
   };
   for (let i = 0; i < img.data.length; i += 4) {
-    const v = Math.floor(195 + rand() * 32);
+    const v = Math.floor(178 + rand() * 52);
     img.data[i] = v;
     img.data[i + 1] = v;
     img.data[i + 2] = v;
@@ -51,8 +59,69 @@ export function getClayGrainTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 2);
+  tex.repeat.set(3, 3);
   clayNoiseTexture = tex;
+  return tex;
+}
+
+/** Generates a soft organic clay micro-bump texture (sculpted polymer-clay feel, baked once). */
+export function getClayBumpTexture(): THREE.CanvasTexture {
+  if (clayBumpTexture) return clayBumpTexture;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, size, size);
+
+  let seed = 9001;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  // Soft overlapping thumb-sculpt dimples + fine matte grain
+  for (let i = 0; i < 90; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const r = 6 + rand() * 14;
+    const bright = rand() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, bright);
+    g.addColorStop(1, 'rgba(128,128,128,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  clayBumpTexture = tex;
+  return tex;
+}
+
+/** Generates a soft warm radial ambient-occlusion contact shadow decal texture (baked once). */
+export function getContactShadowTexture(): THREE.CanvasTexture {
+  if (contactShadowTexture) return contactShadowTexture;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const c = size / 2;
+  const g = ctx.createRadialGradient(c, c, 4, c, c, c - 4);
+  g.addColorStop(0, 'rgba(48, 34, 22, 0.44)');
+  g.addColorStop(0.55, 'rgba(48, 34, 22, 0.2)');
+  g.addColorStop(1, 'rgba(48, 34, 22, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  contactShadowTexture = tex;
   return tex;
 }
 
@@ -65,18 +134,70 @@ export function createClayMaterial(
     emissiveIntensity?: number;
     transparent?: boolean;
     opacity?: number;
+    vertexColors?: boolean;
+    bumpScale?: number;
   }
 ): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
-    color,
-    roughness: opts?.roughness ?? 0.62,
-    metalness: opts?.metalness ?? 0.04,
+    color: opts?.vertexColors ? 0xffffff : color,
+    vertexColors: opts?.vertexColors ?? false,
+    roughness: opts?.roughness ?? 0.64,
+    metalness: opts?.metalness ?? 0.03,
     roughnessMap: getClayGrainTexture(),
-    emissive: opts?.emissive !== undefined ? new THREE.Color(opts.emissive) : new THREE.Color(0x000000),
+    bumpMap: getClayBumpTexture(),
+    bumpScale: opts?.bumpScale ?? 0.018,
+    emissive:
+      opts?.emissive !== undefined
+        ? new THREE.Color(opts.emissive)
+        : new THREE.Color(0x000000),
     emissiveIntensity: opts?.emissiveIntensity ?? 0,
     transparent: opts?.transparent ?? false,
     opacity: opts?.opacity ?? 1,
   });
+}
+
+/**
+ * Shared Wind-Sway Foliage Painterly-PBR material (vertex displacement in GPU, zero CPU cost!)
+ * Adds Genshin-style sunlit crown rim highlight so emerald & amber trees pop against blue shadows.
+ */
+export function createWindSwayFoliageMaterial(doubleSided = false): THREE.MeshStandardMaterial {
+  const mat = createClayMaterial(0xffffff, {
+    roughness: 0.64,
+    bumpScale: 0.02,
+  });
+  if (doubleSided) {
+    mat.side = THREE.DoubleSide;
+  }
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = { value: 0 };
+    shader.uniforms.uStrength = { value: 1 };
+    mat.userData.shader = shader;
+    shader.vertexShader =
+      'uniform float uTime;\nuniform float uStrength;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         #ifdef USE_INSTANCING
+           float phase = instanceMatrix[3].x * 0.65 + instanceMatrix[3].z * 0.48;
+         #else
+           float phase = 0.0;
+         #endif
+         float lift = clamp(position.y + 0.5, 0.0, 1.6);
+         transformed.x += sin(uTime * 1.65 + phase) * 0.062 * lift * uStrength;
+         transformed.z += cos(uTime * 1.3 + phase * 1.35) * 0.045 * lift * uStrength;`
+      );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+       vec3 fNorm = normalize(vNormal + vec3(1e-5));
+       vec3 fView = normalize(vViewPosition + vec3(1e-5));
+       float sunRim = pow(max(0.0001, 1.0 - clamp(dot(fNorm, fView), 0.0, 1.0)), 3.2);
+       totalEmissiveRadiance += vec3(0.18, 0.16, 0.06) * sunRim * 0.45;`
+    );
+  };
+  mat.customProgramCacheKey = () =>
+    doubleSided ? 'genshin-wind-sway-foliage-ds-v2' : 'genshin-wind-sway-foliage-v2';
+  return mat;
 }
 
 export function createCrystalMaterial(
@@ -86,15 +207,29 @@ export function createCrystalMaterial(
   return new THREE.MeshPhysicalMaterial({
     color,
     roughness: 0.16,
-    metalness: 0.05,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.14,
+    metalness: 0.06,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.12,
     emissive: new THREE.Color(color),
     emissiveIntensity,
   });
 }
 
-export function createGlassJarMaterial(): THREE.MeshPhysicalMaterial {
+export function createGlassJarMaterial(useTransmission = false): THREE.MeshPhysicalMaterial {
+  if (useTransmission) {
+    return new THREE.MeshPhysicalMaterial({
+      color: 0xf4fbff,
+      roughness: 0.08,
+      metalness: 0.0,
+      transmission: 0.78,
+      thickness: 0.35,
+      ior: 1.45,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      transparent: true,
+      opacity: 0.95,
+    });
+  }
   return new THREE.MeshPhysicalMaterial({
     color: 0xe6f8ff,
     roughness: 0.08,
@@ -106,6 +241,163 @@ export function createGlassJarMaterial(): THREE.MeshPhysicalMaterial {
     side: THREE.DoubleSide,
     depthWrite: false,
   });
+}
+
+/**
+ * Helper to colorize a BufferGeometry with a uniform (or shaded) vertex color and merge
+ * multiple static clay geometries into ONE single draw call (key to < 60 draw calls!).
+ */
+export function tintGeometry(
+  geo: THREE.BufferGeometry,
+  colorHex: number,
+  verticalShade?: { topHex: number; bottomHex: number; minY: number; maxY: number }
+): THREE.BufferGeometry {
+  const nonIndexed = geo.index ? geo.toNonIndexed() : geo.clone();
+  const pos = nonIndexed.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const c = new THREE.Color(colorHex);
+  const cTop = verticalShade ? new THREE.Color(verticalShade.topHex) : c;
+  const cBot = verticalShade ? new THREE.Color(verticalShade.bottomHex) : c;
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    if (verticalShade) {
+      const t = THREE.MathUtils.clamp(
+        (pos.getY(i) - verticalShade.minY) /
+          Math.max(0.001, verticalShade.maxY - verticalShade.minY),
+        0,
+        1
+      );
+      tmp.lerpColors(cBot, cTop, t);
+      colors[i * 3] = tmp.r;
+      colors[i * 3 + 1] = tmp.g;
+      colors[i * 3 + 2] = tmp.b;
+    } else {
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
+    }
+  }
+  nonIndexed.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  // Ensure consistent UV attribute so mergeGeometries never fails across primitives
+  if (!nonIndexed.attributes.uv) {
+    nonIndexed.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2));
+  }
+  geo.dispose();
+  return nonIndexed;
+}
+
+export function mergeColoredGeometries(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const merged = mergeGeometries(geos, false);
+  geos.forEach((g) => g.dispose());
+  if (!merged) {
+    throw new Error('Failed to merge studio diorama geometries');
+  }
+  merged.computeBoundingSphere();
+  return merged;
+}
+
+/**
+ * Generates crisp Frosted-Glass Floating Station Labels for the 7 Hub Islands.
+ * Translucent milky glass fill + bright specular rim + high-contrast dark slate ink.
+ */
+export function createFrostedIslandLabelTexture(opts: {
+  title: string;
+  subtitle: string;
+  accentHex: string;
+}): THREE.CanvasTexture {
+  const width = 520;
+  const height = 168;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, width, height);
+
+  const pad = 16;
+  const w = width - pad * 2;
+  const h = height - pad * 2;
+  const r = 36;
+
+  // Soft studio drop shadow
+  ctx.save();
+  ctx.shadowColor = 'rgba(26, 44, 68, 0.22)';
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 6;
+  roundRect(ctx, pad, pad, w, h, r);
+  const grad = ctx.createLinearGradient(0, pad, 0, pad + h);
+  grad.addColorStop(0, 'rgba(255, 254, 251, 0.94)');
+  grad.addColorStop(1, 'rgba(248, 245, 239, 0.86)');
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.restore();
+
+  // Crisp frosted-glass outer accent rim + bright white inner specular edge
+  roundRect(ctx, pad, pad, w, h, r);
+  ctx.lineWidth = 4.5;
+  ctx.strokeStyle = opts.accentHex;
+  ctx.stroke();
+
+  roundRect(ctx, pad + 5, pad + 5, w - 10, h - 10, r - 4);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.stroke();
+
+  // Left color pill indicator
+  roundRect(ctx, pad + 22, pad + 28, 12, h - 56, 6);
+  ctx.fillStyle = opts.accentHex;
+  ctx.fill();
+
+  // Bold title & crisp subtitle
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#17304f';
+  ctx.font = '800 44px "Be Vietnam Pro", "Nunito", sans-serif';
+  ctx.fillText(opts.title, width / 2 + 6, height * 0.41, w - 76);
+
+  ctx.fillStyle = '#486582';
+  ctx.font = '700 25px "Nunito", "Be Vietnam Pro", sans-serif';
+  ctx.fillText(opts.subtitle, width / 2 + 6, height * 0.71, w - 76);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Crisp printed cube face texture for Station 7 Sentence Builder 3D letter blocks */
+export function createLetterBlockTexture(
+  letter: string,
+  bgHex: string,
+  borderHex: string,
+  textHex = '#ffffff'
+): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = bgHex;
+  ctx.fillRect(0, 0, size, size);
+
+  roundRect(ctx, 18, 18, size - 36, size - 36, 30);
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = borderHex;
+  ctx.stroke();
+
+  ctx.fillStyle = textHex;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 132px "Space Grotesk", "Be Vietnam Pro", sans-serif';
+  ctx.fillText(letter, size / 2, size / 2 + 6);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 /**
@@ -465,6 +757,12 @@ export function createMathVisualCardTexture(opts: {
  * Guaranteed cleanup on mode transitions (prevents VRAM growth).
  */
 export function disposeObjectTree(root: THREE.Object3D): void {
+  const sharedTextures = new Set<THREE.Texture | null>([
+    clayNoiseTexture,
+    clayBumpTexture,
+    contactShadowTexture,
+    ...getAllSharedPbrTextures(),
+  ]);
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (mesh.geometry && typeof mesh.geometry.dispose === 'function') {
@@ -474,9 +772,12 @@ export function disposeObjectTree(root: THREE.Object3D): void {
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const mat of mats) {
         const std = mat as THREE.MeshStandardMaterial;
-        if (std.map && std.map !== clayNoiseTexture) std.map.dispose();
-        if (std.emissiveMap && std.emissiveMap !== clayNoiseTexture) std.emissiveMap.dispose();
-        if (std.alphaMap && std.alphaMap !== clayNoiseTexture) std.alphaMap.dispose();
+        if (std.map && !sharedTextures.has(std.map)) std.map.dispose();
+        if (std.emissiveMap && !sharedTextures.has(std.emissiveMap)) std.emissiveMap.dispose();
+        if (std.alphaMap && !sharedTextures.has(std.alphaMap)) std.alphaMap.dispose();
+        if (std.bumpMap && !sharedTextures.has(std.bumpMap)) std.bumpMap.dispose();
+        if (std.normalMap && !sharedTextures.has(std.normalMap)) std.normalMap.dispose();
+        if (std.roughnessMap && !sharedTextures.has(std.roughnessMap)) std.roughnessMap.dispose();
         mat.dispose();
       }
     }

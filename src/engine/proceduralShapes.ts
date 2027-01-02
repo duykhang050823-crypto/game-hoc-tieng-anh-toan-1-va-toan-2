@@ -5,65 +5,181 @@ import {
   createCrystalMaterial,
   createGlassJarMaterial,
   createMathVisualCardTexture,
+  getContactShadowTexture,
+  mergeColoredGeometries,
   PALETTE,
+  tintGeometry,
 } from './materialKit';
+import { createNatlanTerrainMaterial } from './terrainShader';
 
 /**
- * Authored Procedural 3D Models:
- * - Stylized Floating Island Bases (faceted tapered clay cliffs + beveled lush grass caps)
- * - Friendly Math Explorer Mascot (articulated Owl-Bot with scholar cap & animated wings)
+ * Authored Procedural 3D Models (Studio Stylized Clay-Diorama):
+ * - Sculpted Beveled Floating Islands with 3-4 tiered organic faceted cliffs & roots (1 merged draw call!)
+ * - Friendly Clay-Satin Math Explorer Mascot (articulated with soft contact shadow)
  * - Complete 3D Dual-Coding Library for Primary Math Shapes, Solids, Tools & Symbols
  */
 
+/**
+ * Encodes vertex splat weights (R = sandy dirt footpath weight, G = crevice/overhang AO,
+ * B = top grass-plateau eligibility mask) so createNatlanTerrainMaterial blends emerald-gold
+ * meadow grass, sandy trails, and triplanar terracotta mesa cliffs seamlessly in 1 draw call!
+ */
+function encodeTerrainSplat(
+  geo: THREE.BufferGeometry,
+  fn: (x: number, y: number, z: number) => [number, number, number]
+): THREE.BufferGeometry {
+  const nonIndexed = geo.index ? geo.toNonIndexed() : geo.clone();
+  const pos = nonIndexed.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const [r, g, b] = fn(pos.getX(i), pos.getY(i), pos.getZ(i));
+    colors[i * 3] = r;
+    colors[i * 3 + 1] = g;
+    colors[i * 3 + 2] = b;
+  }
+  nonIndexed.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  if (!nonIndexed.attributes.uv) {
+    const uvs = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      uvs[i * 2] = pos.getX(i) * 0.28;
+      uvs[i * 2 + 1] = pos.getZ(i) * 0.28 + pos.getY(i) * 0.28;
+    }
+    nonIndexed.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  }
+  geo.dispose();
+  return nonIndexed;
+}
+
+/**
+ * threejs-terrain-blending: Genshin Impact Natlan Layered Terracotta Mesa Floating Island
+ * - Flat sunlit meadow top with angular cliff rim (bottom-to-top Lathe winding = outward +Y normals!)
+ * - Subtle sandy footpath splat channel (R) leading toward bridges & central courtyard
+ * - 4 bold stepped canyon rock strata + angular buttress spires underneath (zero smooth ice-cream cone!)
+ * - Single merged draw call per island with Triplanar Natlan Terrain Shader!
+ */
 export function createFloatingIslandBase(
   radius: number,
   depth: number,
-  topColor = PALETTE.grassTop,
-  cliffColor = PALETTE.islandStone
+  _topColor = PALETTE.grassTop,
+  _cliffColor = PALETTE.islandStone,
+  trailAngles: number[] = []
 ): THREE.Group {
   const group = new THREE.Group();
+  const parts: THREE.BufferGeometry[] = [];
 
-  // Sculpted faceted rocky underside
-  const undersideGeo = new THREE.ConeGeometry(radius * 0.96, depth, 9, 3);
-  const pos = undersideGeo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const angle = Math.atan2(z, x);
-    const wobble = 1 + 0.08 * Math.sin(angle * 3 + y * 1.4) + 0.05 * Math.cos(angle * 5);
-    if (y < depth * 0.45) {
-      pos.setX(i, x * wobble);
-      pos.setZ(i, z * wobble);
+  // 1. Crisp Angular Mesa Plateau Top Cap (bottom-to-top profile guarantees outward +Y normals!)
+  const profile = [
+    new THREE.Vector2(radius * 0.87, -0.22),
+    new THREE.Vector2(radius * 0.96, -0.1),
+    new THREE.Vector2(radius * 1.03, 0.04),
+    new THREE.Vector2(radius * 1.02, 0.16),
+    new THREE.Vector2(radius * 0.93, 0.23),
+    new THREE.Vector2(radius * 0.68, 0.245),
+    new THREE.Vector2(0.001, 0.25),
+  ];
+  // 20 angular facets give stylized Natlan sculpted cliff rims instead of overly smooth circles
+  const capGeo = new THREE.LatheGeometry(profile, 22);
+  const cPos = capGeo.attributes.position;
+  for (let i = 0; i < cPos.count; i++) {
+    const x = cPos.getX(i);
+    const y = cPos.getY(i);
+    const z = cPos.getZ(i);
+    const r = Math.hypot(x, z);
+    if (r > 0.12) {
+      const a = Math.atan2(z, x);
+      const angular = 1 + 0.042 * Math.sin(a * 5 + radius * 1.2) + 0.026 * Math.cos(a * 8 - 0.5);
+      cPos.setX(i, x * angular);
+      cPos.setZ(i, z * angular);
+      if (y < 0.06) {
+        cPos.setY(i, y + Math.sin(a * 6 + radius) * 0.038);
+      } else if (y > 0.21) {
+        // Gentle sunlit meadow contour
+        cPos.setY(i, y + Math.sin(x * 1.5 + z * 1.2) * 0.022);
+      }
     }
   }
-  undersideGeo.computeVertexNormals();
+  capGeo.computeVertexNormals();
+  parts.push(
+    encodeTerrainSplat(capGeo, (x, y, z) => {
+      const r = Math.hypot(x, z);
+      const ang = Math.atan2(z, x);
+      // Compute sandy dirt footpath weight along bridge directions & near center rim
+      let trail = 0;
+      if (trailAngles.length > 0 && r > radius * 0.42 && r < radius * 0.98) {
+        for (const ta of trailAngles) {
+          let diff = Math.abs(ang - ta);
+          if (diff > Math.PI) diff = Math.PI * 2 - diff;
+          if (diff < 0.24) {
+            trail = Math.max(trail, 1 - diff / 0.24);
+          }
+        }
+      } else if (r < radius * 0.42) {
+        // Subtle worn sunlit earth patch near monument base
+        trail = 0.22 * (1 - r / (radius * 0.42));
+      }
+      const ao = y < 0.0 ? 0.72 : 1.0;
+      const grassEligible = y > 0.02 ? 1.0 : 0.0;
+      return [trail * 0.88, ao, grassEligible];
+    })
+  );
 
-  const cliffMat = createClayMaterial(cliffColor, { roughness: 0.78 });
-  const cliff = new THREE.Mesh(undersideGeo, cliffMat);
-  cliff.rotation.x = Math.PI;
-  cliff.position.y = -depth * 0.5 - 0.16;
-  cliff.castShadow = true;
-  cliff.receiveShadow = true;
-  group.add(cliff);
+  // 2. Stepped Natlan Sedimentary Canyon Strata (4 crisp terraced angular rock tiers!)
+  const strata = [
+    { rTop: radius * 0.92, rBot: radius * 0.82, h: depth * 0.26, y: -0.14 - depth * 0.13, segs: 11, ao: 0.92 },
+    { rTop: radius * 0.86, rBot: radius * 0.66, h: depth * 0.28, y: -0.14 - depth * 0.37, segs: 10, ao: 0.86 },
+    { rTop: radius * 0.69, rBot: radius * 0.42, h: depth * 0.28, y: -0.14 - depth * 0.62, segs: 8, ao: 0.78 },
+    { rTop: radius * 0.44, rBot: radius * 0.12, h: depth * 0.26, y: -0.14 - depth * 0.86, segs: 7, ao: 0.68 },
+  ];
 
-  // Mid clay stratum rim
-  const rimGeo = new THREE.CylinderGeometry(radius * 1.02, radius * 0.93, 0.36, 18);
-  const rimMat = createClayMaterial(PALETTE.islandClayDark, { roughness: 0.74 });
-  const rim = new THREE.Mesh(rimGeo, rimMat);
-  rim.position.y = -0.18;
-  rim.receiveShadow = true;
-  rim.castShadow = true;
-  group.add(rim);
+  strata.forEach((st, sIdx) => {
+    const rockGeo = new THREE.CylinderGeometry(st.rTop, st.rBot, st.h, st.segs, 1);
+    const rp = rockGeo.attributes.position;
+    for (let i = 0; i < rp.count; i++) {
+      const x = rp.getX(i);
+      const y = rp.getY(i);
+      const z = rp.getZ(i);
+      const a = Math.atan2(z, x);
+      // Angular canyon facet displacement
+      const crag =
+        1 +
+        0.15 * Math.sin(a * 3 + sIdx * 2.1 + y * 1.4) +
+        0.09 * Math.cos(a * 5 - sIdx * 1.4);
+      rp.setX(i, x * crag);
+      rp.setZ(i, z * crag);
+    }
+    rockGeo.translate(0, st.y, 0);
+    // Flat-faceted canyon ledges look far sharper and more Genshin Natlan than blurred normals!
+    const faceted = rockGeo.toNonIndexed();
+    rockGeo.dispose();
+    faceted.computeVertexNormals();
+    parts.push(encodeTerrainSplat(faceted, () => [0, st.ao, 0]));
+  });
 
-  // Plush beveled grass plateau top
-  const capGeo = new THREE.CylinderGeometry(radius * 0.98, radius * 1.04, 0.28, 22);
-  const capMat = createClayMaterial(topColor, { roughness: 0.68 });
-  const cap = new THREE.Mesh(capGeo, capMat);
-  cap.position.y = 0.08;
-  cap.receiveShadow = true;
-  cap.castShadow = true;
-  group.add(cap);
+  // 3. Angular Side Mesa Buttresses & Stepping Ledges jutting out from the cliff walls
+  const buttressCount = 6;
+  for (let i = 0; i < buttressCount; i++) {
+    const a = (i / buttressCount) * Math.PI * 2 + radius * 0.45;
+    const h = depth * (0.28 + (i % 3) * 0.09);
+    const bGeo = new THREE.CylinderGeometry(radius * 0.24, radius * 0.14, h, 5, 1);
+    bGeo.scale(1.15, 1, 0.82);
+    bGeo.rotateY(a + 0.3);
+    bGeo.translate(
+      Math.cos(a) * radius * 0.68,
+      -0.28 - (i % 3) * (depth * 0.16),
+      Math.sin(a) * radius * 0.68
+    );
+    const faceted = bGeo.toNonIndexed();
+    bGeo.dispose();
+    faceted.computeVertexNormals();
+    parts.push(encodeTerrainSplat(faceted, () => [0, 0.84, 0]));
+  }
+
+  const mergedGeo = mergeColoredGeometries(parts);
+  const islandMat = createNatlanTerrainMaterial();
+  const islandMesh = new THREE.Mesh(mergedGeo, islandMat);
+  islandMesh.castShadow = true;
+  islandMesh.receiveShadow = true;
+  group.add(islandMesh);
 
   return group;
 }
@@ -85,62 +201,54 @@ export function createExplorerMascot(): ExplorerRig {
   const body = new THREE.Group();
   root.add(body);
 
-  // Soft contact shadow disc
+  // Soft radial AO contact shadow disc underneath mascot
   const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.52, 20),
+    new THREE.PlaneGeometry(1.18, 1.18),
     new THREE.MeshBasicMaterial({
-      color: 0x17304f,
+      map: getContactShadowTexture(),
       transparent: true,
-      opacity: 0.18,
+      opacity: 0.85,
       depthWrite: false,
     })
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.02;
+  shadow.position.y = 0.025;
   root.add(shadow);
 
-  // Feet
-  const footMat = createClayMaterial(PALETTE.gold, { roughness: 0.5 });
-  const footGeo = new THREE.CapsuleGeometry(0.11, 0.12, 6, 10);
+  // Merged static body (feet + teal tunic + cream belly + coral scarf = 1 draw call!)
+  const bodyParts: THREE.BufferGeometry[] = [];
   [-0.18, 0.18].forEach((x) => {
-    const foot = new THREE.Mesh(footGeo, footMat);
-    foot.rotation.z = Math.PI / 2;
-    foot.position.set(x, 0.12, 0.05);
-    foot.castShadow = true;
-    body.add(foot);
+    const foot = new THREE.CapsuleGeometry(0.11, 0.12, 6, 10);
+    foot.rotateZ(Math.PI / 2);
+    foot.translate(x, 0.12, 0.05);
+    bodyParts.push(tintGeometry(foot, PALETTE.gold));
   });
 
-  // Rounded clay torso (teal explorer tunic)
-  const torso = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.38, 0.34, 10, 18),
-    createClayMaterial(PALETTE.teal, { roughness: 0.52 })
-  );
-  torso.position.y = 0.58;
-  torso.castShadow = true;
-  body.add(torso);
+  const torsoGeo = new THREE.CapsuleGeometry(0.38, 0.34, 10, 18);
+  torsoGeo.translate(0, 0.58, 0);
+  bodyParts.push(tintGeometry(torsoGeo, PALETTE.teal));
 
-  // Cream belly apron
-  const belly = new THREE.Mesh(
-    new THREE.SphereGeometry(0.31, 16, 14),
-    createClayMaterial(PALETTE.creamClay, { roughness: 0.55 })
-  );
-  belly.scale.set(0.95, 0.95, 0.52);
-  belly.position.set(0, 0.54, 0.25);
-  body.add(belly);
+  const bellyGeo = new THREE.SphereGeometry(0.31, 16, 14);
+  bellyGeo.scale(0.95, 0.95, 0.52);
+  bellyGeo.translate(0, 0.54, 0.25);
+  bodyParts.push(tintGeometry(bellyGeo, PALETTE.creamClay));
 
-  // Coral backpack scarf
-  const scarf = new THREE.Mesh(
-    new THREE.TorusGeometry(0.34, 0.085, 10, 20),
-    createClayMaterial(PALETTE.coral, { roughness: 0.55 })
-  );
-  scarf.rotation.x = Math.PI / 2;
-  scarf.position.y = 0.85;
-  scarf.castShadow = true;
-  body.add(scarf);
+  const scarfGeo = new THREE.TorusGeometry(0.34, 0.085, 10, 20);
+  scarfGeo.rotateX(Math.PI / 2);
+  scarfGeo.translate(0, 0.85, 0);
+  bodyParts.push(tintGeometry(scarfGeo, PALETTE.coral));
 
-  // Articulated Wings
+  const bodyMesh = new THREE.Mesh(
+    mergeColoredGeometries(bodyParts),
+    createClayMaterial(0xffffff, { vertexColors: true, roughness: 0.52 })
+  );
+  bodyMesh.castShadow = true;
+  bodyMesh.receiveShadow = true;
+  body.add(bodyMesh);
+
+  // Articulated Wings (2 calls for lively waving & flapping)
   const wingGeo = new THREE.CapsuleGeometry(0.12, 0.26, 8, 12);
-  const wingMat = createClayMaterial(0x169aa8, { roughness: 0.52 });
+  const wingMat = createClayMaterial(0x1da5b5, { roughness: 0.5 });
 
   const leftWing = new THREE.Group();
   leftWing.position.set(-0.42, 0.72, 0);
@@ -160,59 +268,49 @@ export function createExplorerMascot(): ExplorerRig {
   rightWing.add(rwMesh);
   body.add(rightWing);
 
-  // Head group
+  // Merged Head group (head + eyes + glints + rosy cheeks + beak + coral beret = 1 draw call!)
   const head = new THREE.Group();
   head.position.set(0, 1.12, 0);
   body.add(head);
 
+  const headParts: THREE.BufferGeometry[] = [];
+  headParts.push(tintGeometry(new THREE.SphereGeometry(0.36, 20, 16), PALETTE.creamClay));
+
+  [-0.14, 0.14].forEach((ex) => {
+    const eye = new THREE.SphereGeometry(0.068, 12, 10);
+    eye.translate(ex, 0.04, 0.31);
+    headParts.push(tintGeometry(eye, PALETTE.slateInk));
+
+    const glint = new THREE.SphereGeometry(0.022, 8, 8);
+    glint.translate(ex + 0.022, 0.065, 0.365);
+    headParts.push(tintGeometry(glint, 0xffffff));
+
+    const cheek = new THREE.SphereGeometry(0.055, 10, 8);
+    cheek.scale(1.2, 0.7, 0.4);
+    cheek.translate(ex * 1.55, -0.05, 0.29);
+    headParts.push(tintGeometry(cheek, 0xff9b85));
+  });
+
+  const beak = new THREE.ConeGeometry(0.07, 0.15, 8);
+  beak.rotateX(Math.PI / 2);
+  beak.translate(0, -0.02, 0.38);
+  headParts.push(tintGeometry(beak, PALETTE.gold));
+
+  const cap = new THREE.CylinderGeometry(0.35, 0.39, 0.11, 18);
+  cap.rotateX(-0.12);
+  cap.translate(0, 0.32, -0.02);
+  headParts.push(tintGeometry(cap, PALETTE.coral));
+
   const headMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.36, 20, 16),
-    createClayMaterial(PALETTE.creamClay, { roughness: 0.48 })
+    mergeColoredGeometries(headParts),
+    createClayMaterial(0xffffff, { vertexColors: true, roughness: 0.48 })
   );
   headMesh.castShadow = true;
   head.add(headMesh);
 
-  // Friendly eyes + blush cheeks + beak
-  const eyeMat = createClayMaterial(PALETTE.slateInk, { roughness: 0.2 });
-  const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  [-0.14, 0.14].forEach((ex) => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), eyeMat);
-    eye.position.set(ex, 0.04, 0.31);
-    head.add(eye);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), glintMat);
-    glint.position.set(ex + 0.022, 0.065, 0.365);
-    head.add(glint);
-
-    const cheek = new THREE.Mesh(
-      new THREE.SphereGeometry(0.055, 10, 8),
-      createClayMaterial(0xff9b85, { roughness: 0.6 })
-    );
-    cheek.scale.set(1.2, 0.7, 0.4);
-    cheek.position.set(ex * 1.55, -0.05, 0.29);
-    head.add(cheek);
-  });
-
-  const beak = new THREE.Mesh(
-    new THREE.ConeGeometry(0.07, 0.15, 8),
-    createClayMaterial(PALETTE.gold, { roughness: 0.45 })
-  );
-  beak.rotation.x = Math.PI / 2;
-  beak.position.set(0, -0.02, 0.38);
-  head.add(beak);
-
-  // Explorer Scholar Beret + Golden Star Crest
-  const cap = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.35, 0.39, 0.11, 18),
-    createClayMaterial(PALETTE.coral, { roughness: 0.55 })
-  );
-  cap.position.set(0, 0.32, -0.02);
-  cap.rotation.x = -0.12;
-  cap.castShadow = true;
-  head.add(cap);
-
   const crest = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.11, 0),
-    createCrystalMaterial(PALETTE.gold, 0.45)
+    createCrystalMaterial(PALETTE.gold, 1.15)
   );
   crest.position.set(0, 0.5, -0.04);
   head.add(crest);

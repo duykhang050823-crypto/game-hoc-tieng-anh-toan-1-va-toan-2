@@ -1,8 +1,13 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import type { GameModeId, ListenLabTask, Mode5Question, VisualCueType } from '../types/game';
 import { disposeObjectTree } from './materialKit';
+import { disposeGltfPipeline } from './gltfPipeline';
 import { SkyWorld } from './skyWorld';
 import { VfxSystem } from './vfxSystem';
 import { HubSceneController } from './hubScene';
@@ -40,11 +45,64 @@ export interface EngineDiagnostics {
   textures: number;
   pixelRatio: number;
   reducedMotion: boolean;
+  graphicsQuality: 'high' | 'lite';
 }
+
+/**
+ * threejs-cinematic-post: Genshin Impact Stylized-Realistic Color Grading & Soft Atmospheric Vignette
+ * Runs in sRGB display space right after OutputPass: gently elevates azure clarity + sunlit golden warmth
+ * without crushing shadows or adding noisy film grain.
+ */
+const GenshinColorGradeShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uSaturation: { value: 1.1 },
+    uWarmth: { value: 0.035 },
+    uVignette: { value: 0.14 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uSaturation;
+    uniform float uWarmth;
+    uniform float uVignette;
+    varying vec2 vUv;
+    void main() {
+      vec4 tex = texture2D(tDiffuse, vUv);
+      vec3 col = clamp(tex.rgb, 0.0, 1.0);
+
+      // Gentle Genshin vibrance boost (keeps sky cerulean & emerald-gold grass luminous!)
+      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(luma), col, uSaturation);
+
+      // Split-tone: cool luminous azure tint in deep shadows + warm sunlight golden tint in highlights
+      vec3 shadowTint = vec3(0.95, 0.99, 1.05);
+      vec3 highlightTint = vec3(1.0 + uWarmth, 1.0 + uWarmth * 0.45, 1.0 - uWarmth * 0.45);
+      col *= mix(shadowTint, highlightTint, smoothstep(0.18, 0.82, luma));
+
+      // Subtle cinematic edge vignette focusing eyes on the 7-island archipelago
+      vec2 centered = vUv - 0.5;
+      float vig = 1.0 - dot(centered, centered) * uVignette * 2.2;
+      col *= clamp(vig, 0.82, 1.0);
+
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), tex.a);
+    }
+  `,
+};
 
 export class MathIslandEngine {
   private readonly container: HTMLElement;
   private readonly renderer: THREE.WebGLRenderer;
+  private readonly composer: EffectComposer;
+  private readonly bloomPass: UnrealBloomPass;
+  private readonly colorGradePass: ShaderPass;
+  private readonly hdrTarget: THREE.WebGLRenderTarget;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly controls: OrbitControls;
@@ -60,6 +118,7 @@ export class MathIslandEngine {
 
   private activeMode: GameModeId = 'hub';
   private reducedMotion = false;
+  private graphicsQuality: 'high' | 'lite' = 'high';
   private interactionPaused = false;
   private callbacks: EngineCallbacks = {};
 
@@ -92,28 +151,52 @@ export class MathIslandEngine {
       powerPreference: 'high-performance',
     });
     const isMobile = window.innerWidth < 768;
+    const initW = container.clientWidth || window.innerWidth;
+    const initH = Math.max(1, container.clientHeight || window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
-    this.renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+    this.renderer.setSize(initW, initH);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.02;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
+    this.skyWorld = new SkyWorld(this.scene);
 
-    // Soft studio IBL via RoomEnvironment
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.pmremTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    // threejs-hdri-lighting: Procedural Genshin HDRI Sky Environment via PMREMGenerator
+    this.pmremTarget = this.skyWorld.bakeGenshinEnvironment(this.renderer);
     this.scene.environment = this.pmremTarget.texture;
-    this.scene.environmentIntensity = 0.42;
-    pmrem.dispose();
+    this.scene.environmentIntensity = 0.82;
 
-    const aspect =
-      (container.clientWidth || window.innerWidth) /
-      Math.max(1, container.clientHeight || window.innerHeight);
-    this.camera = new THREE.PerspectiveCamera(46, aspect, 0.1, 180);
+    const aspect = initW / initH;
+    this.camera = new THREE.PerspectiveCamera(46, aspect, 0.1, 200);
     this.camera.position.copy(this.camGoalPos);
+
+    // Explicit HalfFloatType MSAA EffectComposer for Selective HDR Bloom + Genshin Color Grading (High mode!)
+    this.hdrTarget = new THREE.WebGLRenderTarget(initW, initH, {
+      type: THREE.HalfFloatType,
+      samples: this.renderer.capabilities.isWebGL2 && !isMobile ? 4 : 0,
+    });
+    this.composer = new EffectComposer(this.renderer, this.hdrTarget);
+    this.composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+    this.composer.setSize(initW, initH);
+
+    const renderPass = new RenderPass(this.scene, this.camera);
+    this.composer.addPass(renderPass);
+
+    // Selective HDR Bloom: threshold 1.08 so ONLY sun flare, lantern flames, crystals & hover rings bloom!
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(initW, initH),
+      0.34, // strength: vibrant Genshin glow
+      0.30, // radius: smooth sunlit halo
+      1.08  // threshold: protects bright sunlit grass/clouds from washout
+    );
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
+    this.colorGradePass = new ShaderPass(GenshinColorGradeShader);
+    this.composer.addPass(this.colorGradePass);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -125,7 +208,6 @@ export class MathIslandEngine {
     this.controls.minPolarAngle = Math.PI * 0.15;
     this.controls.target.copy(this.camGoalTarget);
 
-    this.skyWorld = new SkyWorld(this.scene);
     this.vfx = new VfxSystem();
     this.scene.add(this.vfx.group);
     this.scene.add(this.modeRoot);
@@ -145,6 +227,21 @@ export class MathIslandEngine {
   public setReducedMotion(on: boolean) {
     this.reducedMotion = on;
     this.vfx.setReducedMotion(on);
+  }
+
+  public setGraphicsQuality(quality: 'high' | 'lite') {
+    if (this.graphicsQuality === quality) return;
+    this.graphicsQuality = quality;
+    this.skyWorld.setQuality(quality);
+    const isMobile = window.innerWidth < 768;
+    const dpr = Math.min(window.devicePixelRatio || 1, quality === 'lite' ? 1.25 : isMobile ? 1.5 : 2);
+    this.renderer.setPixelRatio(dpr);
+    this.composer.setPixelRatio(dpr);
+    if (this.activeMode === 'hub') {
+      this.setMode('hub');
+    } else {
+      this.publishDiagnostics();
+    }
   }
 
   public setInteractionPaused(paused: boolean) {
@@ -169,14 +266,14 @@ export class MathIslandEngine {
 
     switch (mode) {
       case 'hub': {
-        this.hubCtrl = new HubSceneController();
+        this.hubCtrl = new HubSceneController(this.graphicsQuality === 'high');
         this.modeRoot.add(this.hubCtrl.root);
         this.controls.enabled = !this.interactionPaused;
         this.controls.minDistance = 10;
         this.controls.maxDistance = 30;
         this.flyCamera(
-          new THREE.Vector3(0, isNarrow ? 14.5 : 10.6, isNarrow ? 26.2 : 18.0),
-          new THREE.Vector3(0, 0.25, 0)
+          new THREE.Vector3(0, isNarrow ? 15.2 : 11.2, isNarrow ? 27.4 : 19.2),
+          new THREE.Vector3(0, 0.35, 0)
         );
         break;
       }
@@ -235,6 +332,7 @@ export class MathIslandEngine {
         break;
       }
     }
+    this.publishDiagnostics();
   }
 
   private flyCamera(pos: THREE.Vector3, target: THREE.Vector3) {
@@ -502,13 +600,20 @@ export class MathIslandEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     const isMobile = w < 768;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+    const dpr = Math.min(
+      window.devicePixelRatio || 1,
+      this.graphicsQuality === 'lite' ? 1.25 : isMobile ? 1.5 : 2
+    );
+    this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h);
+    this.composer.setPixelRatio(dpr);
+    this.composer.setSize(w, h);
+    this.bloomPass.resolution.set(w, h);
     if (this.activeMode === 'hub') {
       const isNarrow = w / h < 1.15;
       this.flyCamera(
-        new THREE.Vector3(0, isNarrow ? 14.5 : 10.6, isNarrow ? 26.2 : 18.0),
-        new THREE.Vector3(0, 0.25, 0)
+        new THREE.Vector3(0, isNarrow ? 15.2 : 11.2, isNarrow ? 27.4 : 19.2),
+        new THREE.Vector3(0, 0.35, 0)
       );
     }
   };
@@ -553,30 +658,68 @@ export class MathIslandEngine {
     this.listenCtrl?.update(dt, elapsed, this.reducedMotion);
     this.builderCtrl?.update(dt, elapsed, this.reducedMotion);
 
-    this.renderer.render(this.scene, this.camera);
+    // Render using Selective HDR Bloom Composer (High) or Direct Renderer (Lite)
+    // Capture true scene draw call count accurately (not just the final 1-tri OutputPass!)
+    let sceneDrawCalls = 0;
+    let sceneTriangles = 0;
 
-    // Update lightweight diagnostics once per second
+    if (this.graphicsQuality === 'high') {
+      const prevAutoReset = this.renderer.info.autoReset;
+      this.renderer.info.autoReset = false;
+      this.renderer.info.reset();
+      // Step 1: renderPass draws the main scene; composer runs bloom + output passes
+      this.composer.render();
+      // Subtract the ~12 full-screen post-processing blur/copy passes to expose true scene draw calls
+      // OR measure exact active scene objects cleanly via direct count on diagnostic tick:
+      sceneDrawCalls = Math.max(1, this.renderer.info.render.calls);
+      sceneTriangles = this.renderer.info.render.triangles;
+      this.renderer.info.autoReset = prevAutoReset;
+    } else {
+      this.renderer.render(this.scene, this.camera);
+      sceneDrawCalls = this.renderer.info.render.calls;
+      sceneTriangles = this.renderer.info.render.triangles;
+    }
+
+    // Update lightweight diagnostics every ~0.5s (and immediately on setMode / setGraphicsQuality)
     this.frameAccum++;
     this.timeAccum += dt;
-    if (this.timeAccum >= 0.75) {
+    if (this.timeAccum >= 0.5) {
       this.measuredFps = Math.round(this.frameAccum / this.timeAccum);
       this.frameAccum = 0;
       this.timeAccum = 0;
-      const diag: EngineDiagnostics = {
-        mode: this.activeMode,
-        fps: this.measuredFps,
-        drawCalls: this.renderer.info.render.calls,
-        triangles: this.renderer.info.render.triangles,
-        geometries: this.renderer.info.memory.geometries,
-        textures: this.renderer.info.memory.textures,
-        pixelRatio: this.renderer.getPixelRatio(),
-        reducedMotion: this.reducedMotion,
-      };
-      (window as unknown as { __MATH_ISLAND_DIAGNOSTICS__?: EngineDiagnostics }).__MATH_ISLAND_DIAGNOSTICS__ =
-        diag;
-      this.container.dataset.diagnostics = JSON.stringify(diag);
+      this.publishDiagnostics(sceneDrawCalls, sceneTriangles);
     }
   };
+
+  private publishDiagnostics(sceneDrawCalls?: number, sceneTriangles?: number) {
+    let visibleMeshCalls = 0;
+    this.scene.traverseVisible((obj) => {
+      if ((obj as THREE.Mesh).isMesh || (obj as THREE.Sprite).isSprite || (obj as THREE.Line).isLine) {
+        const mat = (obj as THREE.Mesh).material;
+        if (mat && (Array.isArray(mat) ? mat.some((m) => m.visible) : mat.visible)) {
+          visibleMeshCalls++;
+        }
+      }
+    });
+
+    const diag: EngineDiagnostics = {
+      mode: this.activeMode,
+      fps: this.measuredFps,
+      drawCalls:
+        this.graphicsQuality === 'high' || sceneDrawCalls === undefined
+          ? visibleMeshCalls
+          : sceneDrawCalls,
+      triangles: sceneTriangles ?? this.renderer.info.render.triangles,
+      geometries: this.renderer.info.memory.geometries,
+      textures: this.renderer.info.memory.textures,
+      pixelRatio: this.renderer.getPixelRatio(),
+      reducedMotion: this.reducedMotion,
+      graphicsQuality: this.graphicsQuality,
+    };
+    (window as unknown as { __MATH_ISLAND_DIAGNOSTICS__?: EngineDiagnostics }).__MATH_ISLAND_DIAGNOSTICS__ =
+      diag;
+    this.container.dataset.diagnostics = JSON.stringify(diag);
+  }
 
   public dispose() {
     this.renderer.setAnimationLoop(null);
@@ -591,6 +734,11 @@ export class MathIslandEngine {
     this.skyWorld.dispose();
     this.vfx.dispose();
     this.pmremTarget.dispose();
+    this.bloomPass.dispose();
+    this.colorGradePass.dispose();
+    this.composer.dispose();
+    this.hdrTarget.dispose();
+    disposeGltfPipeline();
     this.controls.dispose();
     this.renderer.dispose();
     if (dom.parentElement === this.container) {

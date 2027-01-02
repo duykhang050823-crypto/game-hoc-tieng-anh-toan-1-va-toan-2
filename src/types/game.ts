@@ -286,6 +286,7 @@ export interface PlayerProgress {
   soundEnabled: boolean;
   speechEnabled: boolean;
   reducedMotion: boolean;
+  graphicsQuality: 'high' | 'lite';
   bestScores: Partial<Record<GameModeId, number>>;
 }
 
